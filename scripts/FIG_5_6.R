@@ -275,22 +275,3 @@ fig6 <- plot_grid(
 )
 
 print(fig6)
-
-
-# troubleshooting
-
-
-bac_bac_links$`WSA_%` <- as.numeric(bac_bac_links$`WSA_%`)
-bac_bac_links$WSA <- bac_bac_links$`WSA_%`
-
-
-bac_bac_links$n_links <- as.numeric(bac_bac_links$n_links)
-
-stats::nls(WSA ~ a * n_links^b, 
-    data = as.data.frame(bac_bac_links), 
-    start = list(a = 50, b = 0.5))
-
-
-sum(!is.finite(bac_bac_links$`WSA_%`))
-sum(!is.finite(bac_bac_links$n_links))
-
