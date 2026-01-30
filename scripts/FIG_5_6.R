@@ -20,7 +20,7 @@ library(cowplot)
 here()
 
 # Source helper functions
-source("scripts/helper_functions.R")
+source(here("scripts", "helper_functions.R"))
 
 # ==============================================================================
 # Figure 5: Network Analysis Across Sites and Treatments
@@ -67,8 +67,8 @@ for (net_type in network_types) {
 # ==============================================================================
 
 # Load WSA-correlated ASVs
-corr_asvs_16S <- read_csv("data/WSA_correlated_3_sites.csv", show_col_types = FALSE)
-corr_asvs_AMF <- read_csv("data/WSA_correlated_AMF.csv", show_col_types = FALSE)
+corr_asvs_16S <- read_csv(here("data", "WSA_correlated_3_sites.csv"), show_col_types = FALSE)
+corr_asvs_AMF <- read_csv(here("data", "WSA_correlated_AMF.csv"), show_col_types = FALSE)
 corr_asvs_all <- c(corr_asvs_16S$OTU, corr_asvs_AMF$OTU)
 
 # Function to load edge attributes
@@ -198,12 +198,12 @@ combined_node_data$Treatment <- factor(combined_node_data$Treatment,
 # Prepare ASV Presence Data
 # ==============================================================================
 # Load soil metadata
-soil_data <- read_csv("data/LAMPS_EPS_metadata.csv", show_col_types = FALSE)
+soil_data <- read_csv(here("data", "LAMPS_EPS_metadata.csv"), show_col_types = FALSE)
 soil_data <- soil_data %>%
   rename(Sample_id = Sample_I.D.)
 
-ps_16S <- readRDS("data/LAMPS_EPS_16S.rds")
-ps_AMF <- readRDS("data/LAMPS_EPS_AMF.rds")
+ps_16S <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
+ps_AMF <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
 
 df_16S <- psmelt(ps_16S)
 df_AMF <- psmelt(ps_AMF)

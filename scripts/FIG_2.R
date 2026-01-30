@@ -21,7 +21,7 @@ here()
 # ==============================================================================
 
 # Load phyloseq object
-ps <- readRDS("data/LAMPS_EPS_16S.rds")
+ps <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
 
 # Extract OTU table and environmental data
 taxa_df_all <- as.data.frame(otu_table(ps))
@@ -153,7 +153,7 @@ for (i in seq_along(sites)) {
 # ==============================================================================
 
 # Load phyloseq object
-ps <- readRDS("data/LAMPS_EPS_AMF.rds")
+ps <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
 
 # Extract OTU table and environmental data
 taxa_df_all <- as.data.frame(otu_table(ps))

@@ -18,7 +18,7 @@ here()
 # ==============================================================================
 
 # Load phyloseq object
-ps <- readRDS("data/LAMPS_EPS_16S.rds")
+ps <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
 
 # Extract sample metadata and OTU table
 sample_data <- data.frame(phyloseq::sample_data(ps))
@@ -99,7 +99,7 @@ p2 <- ggplot() +
 # ==============================================================================
 
 # Load phyloseq object
-ps <- readRDS("data/LAMPS_EPS_AMF.rds")
+ps <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
 
 # Extract sample metadata and OTU table
 sample_data <- data.frame(phyloseq::sample_data(ps))

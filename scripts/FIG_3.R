@@ -18,8 +18,8 @@ here()
 # ==============================================================================
 
 # Load phyloseq object and filter for ASVs present at all sites
-ps <- readRDS("data/LAMPS_EPS_16S.rds")
-sig_asvs_all_sites <- read_csv("data/WSA_correlated_3_sites.csv")
+ps <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
+sig_asvs_all_sites <- read_csv(here("data", "WSA_correlated_3_sites.csv"))
 
 # Prepare data for log fold change analysis
 ps_df <- psmelt(ps)
@@ -110,10 +110,6 @@ bac_lfc <- lfc_all_plot %>%
 
 # Show plot
 print(bac_lfc)
-
-# write.csv(lfc_all_plot, 
-#           "data/lfc_plot_bacteria.csv", 
-#           row.names = FALSE)
 
 # ==============================================================================
 # Panel B: Bacterial ASVs - Presence/Absence Heatmaps
@@ -206,7 +202,7 @@ pheatmap(
 # ==============================================================================
 
 # Load AMF phyloseq object
-ps <- readRDS("data/LAMPS_EPS_AMF.rds")
+ps <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
 
 # Extract OTU table and environmental data
 taxa_df_all <- as.data.frame(otu_table(ps))
@@ -323,10 +319,6 @@ amf_lfc <- lfc_all_plot %>%
 
 # Show results
 print(amf_lfc)
-
-# write.csv(lfc_all_plot, 
-#           "data/lfc_plot_amf.csv", 
-#           row.names = FALSE)
 
 # ==============================================================================
 # Panel D: AMF - Presence/Absence Heatmaps

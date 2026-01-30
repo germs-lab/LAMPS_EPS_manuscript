@@ -229,7 +229,7 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
                               show_stats = FALSE) {
   
   # Set output directory
-  out_dir <- paste0("output/", network_type, "/", site)
+  out_dir <- here("output/", network_type, "/", site)
   out_path <- paste0(out_dir, "/")
   
   if (!dir.exists(out_dir)) {
@@ -239,7 +239,7 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
   # Load data based on network type
   if (network_type == "Bacteria-AMF") {
     # Load both 16S and AMF data
-    ps_16S <- readRDS("data/LAMPS_EPS_16S.rds")
+    ps_16S <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
     ps_16S <- subset_samples(ps_16S, Site == site & Treatment == treatment)
     otu_16S <- t(data.frame(otu_table(ps_16S)))
     rownames(otu_16S) <- paste0(rownames(otu_16S), "_16S")
@@ -249,7 +249,7 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
       otu_16S <- otu_16S[, colnames(otu_16S) != "A43M4", drop = FALSE]
     }
     
-    ps_AMF <- readRDS("data/LAMPS_EPS_AMF.rds")
+    ps_AMF <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
     ps_AMF <- subset_samples(ps_AMF, Site == site & Treatment == treatment)
     otu_AMF <- t(data.frame(otu_table(ps_AMF)))
     rownames(otu_AMF) <- paste0(rownames(otu_AMF), "_AMF")
@@ -258,14 +258,14 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
     
   } else if (network_type == "Bacteria-Bacteria") {
     # Load only 16S data
-    ps_16S <- readRDS("data/LAMPS_EPS_16S.rds")
+    ps_16S <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
     ps_16S <- subset_samples(ps_16S, Site == site & Treatment == treatment)
     otu_combined <- t(data.frame(otu_table(ps_16S)))
     rownames(otu_combined) <- paste0(rownames(otu_combined), "_16S")
     
   } else if (network_type == "AMF-AMF") {
     # Load only AMF data
-    ps_AMF <- readRDS("data/LAMPS_EPS_AMF.rds")
+    ps_AMF <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
     ps_AMF <- subset_samples(ps_AMF, Site == site & Treatment == treatment)
     otu_combined <- t(data.frame(otu_table(ps_AMF)))
     rownames(otu_combined) <- paste0(rownames(otu_combined), "_AMF")
@@ -488,9 +488,11 @@ plot_links_linear <- function(data) {
 # Function to plot links vs WSA with power law fit
 plot_links_wsa <- function(data) {
   
+  # Force use of base qr method to avoid brainGraph conflict
+  assignInNamespace("qr.array", base::qr.default, ns = asNamespace("brainGraph"))
+
   data <- as.data.frame(data)
   data$WSA <- data$`WSA_%`
-  qr.matrix <- function(x, ...) qr.default(x, ...)
   
   # Fit power model: WSA ~ a * links^b
   power_model <- nls(WSA ~ a * n_links^b, 

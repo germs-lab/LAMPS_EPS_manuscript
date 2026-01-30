@@ -15,17 +15,17 @@ library(here)
 here()
 
 # Source helper functions
-source("scripts/helper_functions.R")
+source(here("scripts", "helper_functions.R"))
 
 # ==============================================================================
 # Panel A: Bacterial ASVs - Phylogenetic Tree and Cross-Study Presence
 # ==============================================================================
 
 # Load data
-lamps_22_16S <- readRDS("data/LAMPS_EPS_16S.rds")
-load("data/ef_16S_physeq.rda")
-load("data/lamps_2018_16S_physeq.rda")
-WSA_corr_16S <- read_csv("data/WSA_correlated_3_sites.csv")
+lamps_22_16S <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
+load(here("data", "ef_16S_physeq.rda"))
+load(here("data", "lamps_2018_16S_physeq.rda"))
+WSA_corr_16S <- read_csv(here("data", "WSA_correlated_3_sites.csv"))
 
 # Extract sequences for matching
 lamps_22_16S_seq <- as.character(refseq(lamps_22_16S))
@@ -290,9 +290,9 @@ c3 <- plot_grid(p, pa_16S,
 # ==============================================================================
 
 # Load data
-lamps_22_amf <- readRDS("data/LAMPS_EPS_AMF.rds")
-load("data/ef_AMF_physeq.rda")
-WSA_corr_amf <- read_csv("data/WSA_correlated_AMF.csv")
+lamps_22_amf <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
+load(here("data", "ef_AMF_physeq.rda"))
+WSA_corr_amf <- read_csv(here("data", "WSA_correlated_AMF.csv"))
 
 # Extract sequences for matching
 lamps_22_amf_seq <- as.character(refseq(lamps_22_amf))
