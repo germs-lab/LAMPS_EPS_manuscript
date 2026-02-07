@@ -2,6 +2,7 @@ library(phyloseq)
 library(tidyverse)
 library(ggvenn)
 library(cowplot)
+library(ggpubr)
 library(vegan)
 library(multcompView)
 library(here)
@@ -232,63 +233,104 @@ print(combined_plot)
 qpcr_data <- read_csv(here("data", "LAMPS_EPS_metadata.csv"), show_col_types = FALSE) %>%
   select(Sample_I.D., Site, Treatment, `16S_copies_per_g`, ITS_copies_per_g, AMF_copies_per_g)
 
-tukey_results_amf <- qpcr_data %>%
-  group_by(Site) %>%
-  do({
-    aov_model <- aov(AMF_copies_per_g ~ Treatment, data = .)  # ANOVA for each farm
-    tukey <- TukeyHSD(aov_model)             # Tukey's test
-    letters <- multcompLetters(tukey$Treatment[, "p adj"])$Letters  # Significance letters
-    data.frame(Treatment = names(letters), Letters = letters, Site = unique(.$Site), gene = "AMF")
-  })
+# Set factor levels for proper ordering
+qpcr_data$Treatment <- factor(qpcr_data$Treatment, 
+                              levels = c("Maize", "Miscanthus", "Grass"))
+qpcr_data$Site <- factor(qpcr_data$Site,
+                        levels = c("Northwest", "Central", "Southeast"))
 
-tukey_results_16s <- qpcr_data %>%
-  group_by(Site) %>%
-  do({
-    aov_model <- aov(`16S_copies_per_g` ~ Treatment, data = .)  # ANOVA for each farm
-    tukey <- TukeyHSD(aov_model)             # Tukey's test
-    letters <- multcompLetters(tukey$Treatment[, "p adj"])$Letters  # Significance letters
-    data.frame(Treatment = names(letters), Letters = letters, Site = unique(.$Site), gene = "16S")
-  })
-
-tukey_results_ITS <- qpcr_data %>%
-  group_by(Site) %>%
-  do({
-    aov_model <- aov(ITS_copies_per_g ~ Treatment, data = .)  # ANOVA for each farm
-    tukey <- TukeyHSD(aov_model)             # Tukey's test
-    letters <- multcompLetters(tukey$Treatment[, "p adj"])$Letters  # Significance letters
-    data.frame(Treatment = names(letters), Letters = letters, Site = unique(.$Site), gene = "ITS")
-  })
-
-### Combine all to one plot
-
-all_tukey_results <- rbind(tukey_results_amf, tukey_results_16s, tukey_results_ITS)
-
+# Prepare plot data
 df_all_plot <- qpcr_data %>%
   select(`16S_copies_per_g`, ITS_copies_per_g, AMF_copies_per_g, Site, Treatment) %>%
   pivot_longer(cols = c(`16S_copies_per_g`, ITS_copies_per_g, AMF_copies_per_g), 
                names_to = "gene",
                values_to = "copies_per_g") %>%
-  mutate(gene = str_sub(gene,1,3))
+  mutate(gene = str_remove(gene, "_copies_per_g"))
 
-plot_data_all <- df_all_plot %>%
-  group_by(Site, Treatment, gene) %>%
-  mutate(Meangene = mean(copies_per_g)) %>%
-  ungroup() %>%
-  group_by(gene) %>%
-  mutate(ylim = max(copies_per_g) + mean(copies_per_g)*0.1, .groups = "drop") %>%
-  ungroup() %>%
-  left_join(all_tukey_results, by = c("Site", "Treatment", "gene"))
+# Calculate p-values for each Site x gene combination
+comparison_list <- list()
 
-figs3 <- ggplot(df_all_plot, aes(x = Treatment, y = copies_per_g, fill = Treatment)) +
-  stat_summary(fun = "mean", geom = "bar", position = "dodge") +  # Group mean as bar
-  stat_summary(fun.data = "mean_se", geom = "errorbar", width = 0.2) +  # Add error bars
-  geom_text(data = plot_data_all, aes(x = Treatment, y = ylim, label = Letters), inherit.aes = FALSE) +
+for (site_val in levels(df_all_plot$Site)) {
+  for (gene_val in unique(df_all_plot$gene)) {
+    df <- df_all_plot %>% filter(Site == site_val, gene == gene_val)
+    
+    if (nrow(df) > 0) {
+# Set max_y manually for each gene due to scale differences
+      max_y_val <- switch(gene_val,
+                          "16S" = 2e12,
+                          "ITS" = 7.5e10,
+                          "AMF" = 1.8e8,
+                          1e10)      
+      p_vals <- c(
+        t.test(df$copies_per_g[df$Treatment == "Maize"],
+               df$copies_per_g[df$Treatment == "Miscanthus"])$p.value,
+        t.test(df$copies_per_g[df$Treatment == "Maize"],
+               df$copies_per_g[df$Treatment == "Grass"])$p.value,
+        t.test(df$copies_per_g[df$Treatment == "Miscanthus"],
+               df$copies_per_g[df$Treatment == "Grass"])$p.value
+      )
+      
+      sig_comps <- list(c("Maize", "Miscanthus"), 
+                        c("Maize", "Grass"), 
+                        c("Miscanthus", "Grass"))
+      sig_y <- c(max_y_val * 1.1, max_y_val * 1.25, max_y_val * 1.4)
+      
+      sig_comps_filtered <- sig_comps[p_vals < 0.05]
+      sig_y_filtered <- sig_y[p_vals < 0.05]
+      
+      if (length(sig_comps_filtered) > 0) {
+        comparison_list[[length(comparison_list) + 1]] <- list(
+          Site = site_val,
+          gene = gene_val,
+          sig_comps = sig_comps_filtered,
+          sig_y = sig_y_filtered
+        )
+      }
+    }
+  }
+}
+
+# Relabel Treatment for plotting
+df_all_plot <- df_all_plot %>%
+  mutate(Treatment_label = factor(case_when(
+    Treatment == "Grass" ~ "Turfgrass",
+    TRUE ~ as.character(Treatment)
+  ), levels = c("Maize", "Miscanthus", "Turfgrass")))
+
+# Create plot
+figs3 <- ggplot(df_all_plot, aes(x = Treatment_label, y = copies_per_g, fill = Treatment)) +
+  stat_summary(fun = "mean", geom = "bar", position = "dodge") +
+  stat_summary(fun.data = "mean_se", geom = "errorbar", width = 0.2) +
   facet_grid(rows = vars(gene),
              cols = vars(Site),
-             scales = "free") +
+             scales = "free_y") +
   theme_bw() +
-  theme(legend.position = "none") +
+  theme(legend.position = "none",
+        axis.text.x = element_text(angle = 45, hjust = 1)) +
+  xlab("Plant Cover") +
   ylab("Gene copies per gram soil") +
-  scale_fill_brewer(palette = "Dark2")
+  scale_fill_manual(values = c("Maize" = "#d95f02", 
+                               "Miscanthus" = "#7570b3", 
+                               "Grass" = "#1b9e77"))
 
-print(figs3)  
+# Add comparison brackets for each facet
+for (i in seq_along(comparison_list)) {
+  comp <- comparison_list[[i]]
+  
+  # Convert comparisons to use Treatment_label
+  sig_comps_labeled <- lapply(comp$sig_comps, function(pair) {
+    c(ifelse(pair[1] == "Grass", "Turfgrass", pair[1]),
+      ifelse(pair[2] == "Grass", "Turfgrass", pair[2]))
+  })
+  
+  figs3 <- figs3 + 
+    stat_compare_means(
+      data = df_all_plot %>% filter(Site == comp$Site, gene == comp$gene),
+      comparisons = sig_comps_labeled,
+      method = "t.test",
+      label = "p.signif",
+      label.y = comp$sig_y
+    )
+}
+
+print(figs3)
