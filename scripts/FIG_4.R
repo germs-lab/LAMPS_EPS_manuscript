@@ -1,12 +1,13 @@
 # ==============================================================================
-# Figure 4: Phylogenetic Trees and Cross-Study Presence of Aggregate-Correlated ASVs
-# Purpose: Compare presence of aggregate-correlated bacterial and AMF ASVs
-#          across three studies (LAMPS 2022, LAMPS 2018, Energy Farm)
+# Figure 4: AMF - Log2 Fold Change and Phylogenetic Analysis
+# Purpose: Compare enrichment of aggregate-correlated AMF ASVs in perennial 
+#          vs annual systems and visualize phylogenetic relationships
 # ==============================================================================
 
 # Load required libraries
-library(phyloseq)
 library(tidyverse)
+library(phyloseq)
+library(readxl)
 library(msa)
 library(phangorn)
 library(cowplot)
@@ -14,279 +15,197 @@ library(here)
 
 here()
 
-# Source helper functions
-source(here("scripts", "helper_functions.R"))
-
 # ==============================================================================
-# Panel A: Bacterial ASVs - Phylogenetic Tree and Cross-Study Presence
+# Panel A: AMF - Log2 Fold Change (Perennial vs Annual)
 # ==============================================================================
 
-# Load data
-lamps_22_16S <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
-load(here("data", "ef_16S_physeq.rda"))
-load(here("data", "lamps_2018_16S_physeq.rda"))
-WSA_corr_16S <- read_csv(here("data", "WSA_correlated_3_sites.csv"))
+# Load AMF phyloseq object
+ps <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
 
-# Extract sequences for matching
-lamps_22_16S_seq <- as.character(refseq(lamps_22_16S))
-ef_16S_seq <- as.character(refseq(ef_16S_physeq))
-lamps_18_16S_seq <- as.character(refseq(lamps_2018_16S_physeq))
+# Extract OTU table and environmental data
+taxa_df_all <- as.data.frame(otu_table(ps))
+env_df_all <- as.data.frame(sample_data(ps))
+env_df_all <- env_df_all[, c(5:37)]
+combined_data_all <- cbind(taxa_df_all, env_df_all)
 
-names_lamps_22 <- taxa_names(lamps_22_16S)
-names_ef <- taxa_names(ef_16S_physeq)
-names_lamps_18 <- taxa_names(lamps_2018_16S_physeq)
+# Calculate Spearman correlations
+cor_results_all <- Hmisc::rcorr(as.matrix(combined_data_all), type = "spearman")
+cor_matrix_all <- cor_results_all$r
+pval_matrix_all <- cor_results_all$P
 
-# Match Energy Farm sequences to LAMPS 2022
-matches_ef <- lapply(seq_along(ef_16S_seq), function(i) {
-  matched_idx <- which(grepl(ef_16S_seq[i], lamps_22_16S_seq, fixed = TRUE))
-  
-  if (length(matched_idx) > 0) {
-    data.frame(
-      ASV_EF = names_ef[i],
-      ASV_LAMPS_22 = names_lamps_22[matched_idx],
-      ef_seq_length = nchar(ef_16S_seq[i]),
-      lamps_22_seq_length = nchar(lamps_22_16S_seq[matched_idx])
+# Extract correlations between ASVs and environmental variables
+asv_names_all <- colnames(taxa_df_all)
+env_names_all <- colnames(env_df_all)
+cor_asv_env_all <- cor_matrix_all[asv_names_all, env_names_all]
+pval_asv_env_all <- pval_matrix_all[asv_names_all, env_names_all]
+
+# Convert to tidy format
+results_all <- as.data.frame(as.table(cor_asv_env_all))
+colnames(results_all) <- c("ASV", "Env_Var", "Correlation")
+results_all$p_value <- as.vector(pval_asv_env_all)
+results_all <- results_all %>%
+  mutate(adj_p_value = p.adjust(p_value, method = "BH"))
+
+# Filter for ASVs with strong positive correlations to aggregation metrics
+sig_results <- results_all %>%
+  filter(Env_Var %in% c("WSA", "MWD", "MWHC")) %>%
+  filter(Correlation > 0.4) %>%
+  filter(p_value < 0.1)
+
+# Prepare AMF data
+ps_df <- psmelt(ps)
+sig_asvs_mxg <- ps_df %>%
+  filter(OTU %in% sig_results$ASV) %>%
+  filter(Abundance > 0)
+
+# Calculate relative abundances
+ps_df <- ps_df %>%
+  group_by(Sample_id) %>%
+  mutate(Relative_Abundance = Abundance / sum(Abundance)) %>%
+  ungroup()
+
+# Assign taxonomic labels
+ps_df <- ps_df %>%
+  mutate(
+    last_known_assignment = case_when(
+      !is.na(Genus) ~ Genus,
+      !is.na(Family) ~ Family,
+      !is.na(Order) ~ Order,
+      !is.na(Class) ~ Class,
+      !is.na(Phylum) ~ Phylum,
+      !is.na(Kingdom) ~ Kingdom,
+      TRUE ~ "Unassigned"
+    ),
+    last_known_level = case_when(
+      !is.na(Genus) ~ "Genus", 
+      !is.na(Family) ~ "Family",
+      !is.na(Order) ~ "Order",
+      !is.na(Class) ~ "Class",
+      !is.na(Phylum) ~ "Phylum",
+      !is.na(Kingdom) ~ "Kingdom",
+      TRUE ~ "Unassigned"
     )
-  }
-})
+  )
 
-match_df_ef <- do.call(rbind, matches_ef[!sapply(matches_ef, is.null)])
+# Calculate mean relative abundance by system
+pseudocount <- 1e-6
 
-ef_corr_taxa <- match_df_ef %>%
-  filter(ASV_LAMPS_22 %in% WSA_corr_16S$OTU) %>%
-  select(ASV_EF, ASV_LAMPS_22)
-
-# Match LAMPS 2018 sequences to LAMPS 2022
-matches_18 <- lapply(seq_along(lamps_18_16S_seq), function(i) {
-  matched_idx <- which(grepl(lamps_18_16S_seq[i], lamps_22_16S_seq, fixed = TRUE))
-  
-  if (length(matched_idx) > 0) {
-    data.frame(
-      ASV_LAMPS_18 = names_lamps_18[i],
-      ASV_LAMPS_22 = names_lamps_22[matched_idx],
-      lamps_18_seq_length = nchar(lamps_18_16S_seq[i]),
-      lamps_22_seq_length = nchar(lamps_22_16S_seq[matched_idx])
-    )
-  }
-})
-
-match_df_18 <- do.call(rbind, matches_18[!sapply(matches_18, is.null)])
-
-lamps_18_corr_taxa <- match_df_18 %>%
-  filter(ASV_LAMPS_22 %in% WSA_corr_16S$OTU) %>%
-  select(ASV_LAMPS_18, ASV_LAMPS_22)
-
-# Build phylogenetic tree for bacterial ASVs
-WSA_corr_16S_ASVs <- unique(WSA_corr_16S$OTU)
-
-# Remove problematic ASVs (ASV4726 and ASV3615)
-WSA_corr_16S_ASVs <- WSA_corr_16S_ASVs[!WSA_corr_16S_ASVs %in% c("ASV4726", "ASV3615")]
-
-# Perform multiple sequence alignment
-seqs_subset_16S <- refseq(lamps_22_16S)[WSA_corr_16S_ASVs]
-msa_16S <- msa(seqs_subset_16S, method = "ClustalW", type = "dna", order = "input")
-
-# Build phylogenetic tree using maximum likelihood
-phang_align_16S <- as.phyDat(msa_16S, type = "DNA")
-dm_16S <- dist.ml(phang_align_16S)
-nj_16S <- NJ(dm_16S)
-fit_16S <- pml(nj_16S, data = phang_align_16S)
-fitGTR_16S <- update(fit_16S, k = 4, inv = 0.2)
-fitGTR_16S <- optim.pml(fitGTR_16S, 
-                        model = "GTR", 
-                        optInv = TRUE, 
-                        optGamma = TRUE,
-                        rearrangement = "stochastic", 
-                        control = pml.control(trace = 0))
-
-# Create phyloseq object with tree
-lamps_22_16S_subset <- prune_taxa(WSA_corr_16S_ASVs, lamps_22_16S)
-lamps_22_16S_subset <- update_phylum_names(lamps_22_16S_subset)
-phy_tree(lamps_22_16S_subset) <- fitGTR_16S$tree
-
-# Plot phylogenetic tree
-p <- plot_tree(lamps_22_16S_subset, 
-               label.tips = "taxa_names", 
-               ladderize = TRUE, 
-               color = "Phylum") + 
-  theme(legend.position = "left",
-        plot.margin = margin(5, 0, 5, 5))
-
-# Extract tip order and colors for consistent plotting
-plot_data <- p$data
-tip_order <- plot_data$OTU[order(plot_data$y)]
-tip_order <- tip_order[!is.na(tip_order)]
-
-colors <- ggplot_build(p)$data[[6]]
-colors <- colors %>%
-  filter(!is.na(label)) %>%
-  select(label, colour) %>%
-  distinct()
-
-# Create boxplots of relative abundance for each study
-
-# LAMPS 2022
-lamps_22_16S_df <- psmelt(lamps_22_16S)
-lamps_22_16S_plot <- lamps_22_16S_df %>%
-  group_by(Sample) %>%
-  mutate(TotalAbundance = sum(Abundance)) %>%
-  ungroup() %>%
-  mutate(RelAbund = Abundance / TotalAbundance) %>%
-  filter(OTU %in% WSA_corr_16S_ASVs,
-         Treatment == "Miscanthus") %>%
-  mutate(OTU = factor(OTU, levels = tip_order))
-
-p1 <- ggplot(lamps_22_16S_plot, aes(x = OTU, y = RelAbund, color = Phylum)) +
-  geom_boxplot() +
-  ylim(0, 0.02) + 
-  coord_flip() +
-  theme_bw() +
-  ylab("Relative Abundance") +
-  ggtitle("LAMPS 2022 16S") +
-  theme(axis.title.y = element_blank(),
-        axis.text.y = element_blank(),
-        legend.position = "none")
-
-# Energy Farm
-ef_16S_df <- psmelt(ef_16S_physeq)
-ef_16S_plot <- ef_16S_df %>%
-  group_by(Sample) %>%
-  mutate(TotalAbundance = sum(Abundance)) %>%
-  ungroup() %>%
-  mutate(RelAbund = Abundance / TotalAbundance) %>%
-  filter(OTU %in% ef_corr_taxa$ASV_EF) %>%
-  left_join(ef_corr_taxa, by = c("OTU" = "ASV_EF")) %>%
-  select(ASV_LAMPS_22, RelAbund, phylum)
-
-# Add missing ASVs
-missing_ASVs <- setdiff(WSA_corr_16S_ASVs, ef_16S_plot$ASV_LAMPS_22)
-missing_df <- data.frame(
-  ASV_LAMPS_22 = missing_ASVs,
-  RelAbund = rep(NA, length(missing_ASVs)),
-  phylum = rep(NA, length(missing_ASVs))
-)
-ef_16S_plot <- rbind(ef_16S_plot, missing_df) %>%
-  mutate(ASV_LAMPS_22 = factor(ASV_LAMPS_22, levels = tip_order))
-
-p2 <- ggplot(ef_16S_plot, aes(x = ASV_LAMPS_22, y = RelAbund, color = phylum)) +
-  geom_boxplot() +
-  ylim(0, 0.02) + 
-  coord_flip() +
-  theme_bw() +
-  ylab("Relative Abundance") +
-  ggtitle("Energy Farm 16S") +
-  theme(axis.title.y = element_blank(),
-        axis.text.y = element_blank(),
-        legend.position = "none")
-
-# LAMPS 2018
-lamps_2018_16S_physeq <- transform_sample_counts(lamps_2018_16S_physeq, 
-                                                 function(x) x / sum(x))
-lamps_18_corr_taxa <- lamps_18_corr_taxa %>%
-  filter(ASV_LAMPS_22 %in% WSA_corr_16S_ASVs)
-
-lamps_2018_16S_subset <- prune_taxa(lamps_18_corr_taxa$ASV_LAMPS_18, 
-                                    lamps_2018_16S_physeq)
-lamps_18_df <- psmelt(lamps_2018_16S_subset)
-lamps_18_plot <- lamps_18_df %>%
-  left_join(lamps_18_corr_taxa, by = c("OTU" = "ASV_LAMPS_18")) %>%
-  select(ASV_LAMPS_22, Abundance, phylum)
-
-# Add missing ASVs
-missing_ASVs <- setdiff(WSA_corr_16S_ASVs, lamps_18_plot$ASV_LAMPS_22)
-missing_df <- data.frame(
-  ASV_LAMPS_22 = missing_ASVs,
-  Abundance = rep(NA, length(missing_ASVs)),
-  phylum = rep(NA, length(missing_ASVs))
-)
-lamps_18_plot <- rbind(lamps_18_plot, missing_df) %>%
-  mutate(ASV_LAMPS_22 = factor(ASV_LAMPS_22, levels = tip_order))
-
-p3 <- ggplot(lamps_18_plot, aes(x = ASV_LAMPS_22, y = Abundance, color = phylum)) +
-  geom_boxplot() +
-  ylim(0, 0.02) + 
-  coord_flip() +
-  theme_bw() +
-  ylab("Relative Abundance") +
-  ggtitle("LAMPS 2018 16S") +
-  theme(axis.title.y = element_blank(),
-        axis.text.y = element_blank(),
-        legend.position = "none")
-
-# Create presence/absence heatmap
-lamps_22_16S_pa <- lamps_22_16S_df %>%
-  filter(Treatment == "Miscanthus",
-         OTU %in% WSA_corr_16S_ASVs) %>%
-  group_by(OTU) %>%
-  summarise(PA = ifelse(any(Abundance > 0), 1, 0),
+lfc_all <- ps_df %>%
+  filter(OTU %in% sig_asvs_mxg$OTU) %>%
+  mutate(System = case_when(
+    Treatment == "Maize" ~ "Annual",
+    Treatment %in% c("Grass", "Miscanthus") ~ "Perennial"
+  )) %>%
+  group_by(OTU, last_known_assignment, Site, Phylum, System) %>%
+  summarise(Relative_Abundance = mean(Relative_Abundance, na.rm = TRUE),
             .groups = "drop") %>%
-  dplyr::rename(ASV = OTU) %>%
-  mutate(Study = "LAMPS 2022")
+  pivot_wider(names_from = System,
+              values_from = Relative_Abundance,
+              values_fn = mean,
+              values_fill = 0)
 
-ef_16S_pa <- ef_16S_df %>%
-  filter(crop == "MXG",
-         OTU %in% ef_corr_taxa$ASV_EF) %>%
+# Calculate log2 fold change
+lfc_all_plot <- lfc_all %>%
+  mutate(log2_fold_change = log2((Perennial + pseudocount) / (Annual + pseudocount))) %>%
   group_by(OTU) %>%
-  summarise(PA = ifelse(any(Abundance > 0), 1, 0),
-            .groups = "drop") %>%
-  left_join(ef_corr_taxa, by = c("OTU" = "ASV_EF")) %>%
-  select(ASV_LAMPS_22, PA) %>%
-  dplyr::rename(ASV = ASV_LAMPS_22) %>%
-  mutate(Study = "Energy Farm")
+  summarise(mean_log2_fold_change = mean(log2_fold_change, na.rm = TRUE),
+            se_log2_fold_change = sd(log2_fold_change, na.rm = TRUE) / sqrt(n()),
+            Phylum = dplyr::first(Phylum),
+            .groups = "drop")
 
-lamps_18_16S_pa <- lamps_18_df %>%
-  filter(crop == "M", 
-         OTU %in% lamps_18_corr_taxa$ASV_LAMPS_18) %>%
-  group_by(OTU) %>%
-  summarise(PA = ifelse(any(Abundance > 0), 1, 0),
-            .groups = "drop") %>%
-  left_join(lamps_18_corr_taxa, by = c("OTU" = "ASV_LAMPS_18")) %>%
-  select(ASV_LAMPS_22, PA) %>%
-  dplyr::rename(ASV = ASV_LAMPS_22) %>%
-  mutate(Study = "LAMPS 2018")
+# Order ASVs by fold change
+lfc_all_plot <- lfc_all_plot %>%
+  arrange(mean_log2_fold_change) %>%
+  mutate(OTU = factor(OTU, levels = unique(OTU)),
+         sign = case_when(
+           mean_log2_fold_change > 0 ~ "positive",
+           mean_log2_fold_change <= 0 ~ "negative"
+         ))
 
-# Combine and add missing ASVs
-combined_pa_16S <- bind_rows(lamps_22_16S_pa, ef_16S_pa, lamps_18_16S_pa)
-
-all_studies <- c("LAMPS 2022", "Energy Farm", "LAMPS 2018")
-missing_rows <- expand.grid(
-  ASV = setdiff(WSA_corr_16S_ASVs, combined_pa_16S$ASV),
-  Study = all_studies,
-  PA = 0,
-  stringsAsFactors = FALSE
-)
-
-combined_pa_16S <- rbind(combined_pa_16S, missing_rows) %>%
-  left_join(colors, by = c("ASV" = "label")) %>%
-  mutate(ASV = factor(ASV, levels = tip_order))
-
-# Create presence/absence heatmap
-pa_16S <- ggplot(combined_pa_16S, aes(x = Study, y = ASV, fill = colour)) +
-  geom_tile(color = "black", linewidth = 0) +
-  scale_fill_identity() +
-  coord_fixed() +
+# Create log fold change plot for AMF
+amf_lfc <- lfc_all_plot %>%
+  ggplot(aes(x = OTU, y = mean_log2_fold_change)) + 
+  geom_col(aes(fill = sign)) +
+  coord_flip() +
+  scale_fill_manual(values = c("positive" = "#a6cee3",
+                               "negative" = "#fdc086"),
+                    guide = "none") +
+  scale_x_discrete(expand = c(0, 0)) +  # Remove axis expansion for alignment
+  labs(x = NULL,  # Remove axis label for cleaner alignment
+       y = "Mean Log2 Fold Change (Perennial vs. Annual)") +
   theme_bw() +
-  theme(legend.position = "none",
-        axis.title.y = element_blank(),
-        axis.title.x = element_blank(),
-        axis.text.y = element_blank(), 
-        axis.text.x = element_text(angle = 90, hjust = 1),
-        plot.margin = margin(5, 5, 5, 0),
-        panel.grid.major = element_blank())
+  theme(legend.position = c(0.8, 0.3),
+        legend.background = element_rect(fill = "white", color = "gray50"),
+        text = element_text(size = 14),
+        axis.text.y = element_text(size = 8))  # Match size with heatmaps
 
-# Combine bacterial panels
-c2 <- plot_grid(p, p2, p3, p1,
-                rel_widths = c(0.5, 0.16, 0.16, 0.16),
-                nrow = 1)
-
-c3 <- plot_grid(p, pa_16S, 
-                ncol = 2,
-                align = "h",
-                axis = "tb",
-                rel_widths = c(0.9, 0.1))
+# Show results
+print(amf_lfc)
 
 # ==============================================================================
-# Panel B: AMF - Phylogenetic Tree and Cross-Study Presence
+# Panel B: AMF - Presence/Absence Heatmaps Across Sites
+# ==============================================================================
+
+# Miscanthus heatmap
+mxg_heatmap <- ps_df %>%
+  filter(OTU %in% sig_asvs_mxg$OTU) %>%
+  filter(Treatment == "Miscanthus") %>%
+  group_by(Site, OTU) %>%
+  summarise(Presence = ifelse(mean(Relative_Abundance) > 0, 1, 0),
+            .groups = 'drop') %>%
+  mutate(OTU = factor(OTU, levels = levels(lfc_all_plot$OTU))) %>%
+  ggplot(aes(x = OTU, y = Site, fill = factor(Presence))) +
+  geom_tile(color = "black", linewidth = 0.5) +
+  scale_fill_manual(values = c("0" = "white", "1" = "#7570b3"),
+                    guide = "none") +
+  scale_y_discrete(limits = c("Northwest", "Central", "Southeast")) +
+  scale_x_discrete(drop = FALSE, expand = c(0, 0)) +
+  coord_flip(clip = "off") +
+  theme_bw() +
+  labs(title = "Mxg") +
+  theme(axis.title = element_blank(),
+        axis.text.y = element_blank(),
+        axis.ticks.y = element_blank(),
+        axis.text.x = element_text(angle = 0, size = 8),
+        plot.title = element_text(hjust = 0.5, size = 10),
+        panel.grid = element_blank(),
+        plot.margin = margin(5, 2, 5, 0),
+        aspect.ratio = length(levels(lfc_all_plot$OTU)) / 3)  # Square cells
+
+# Turfgrass heatmap
+grass_heatmap <- ps_df %>%
+  filter(OTU %in% sig_asvs_mxg$OTU) %>%
+  filter(Treatment == "Grass") %>%
+  group_by(Site, OTU) %>%
+  summarise(Presence = ifelse(mean(Relative_Abundance, na.rm = TRUE) > 0, 1, 0),
+            .groups = 'drop') %>%
+  mutate(OTU = factor(OTU, levels = levels(lfc_all_plot$OTU))) %>%
+  ggplot(aes(x = OTU, y = Site, fill = factor(Presence))) +
+  geom_tile(color = "black", linewidth = 0.5) +
+  scale_fill_manual(values = c("0" = "white", "1" = "#1b9e77"),
+                    guide = "none") +
+  scale_y_discrete(limits = c("Northwest", "Central", "Southeast")) +
+  scale_x_discrete(drop = FALSE, expand = c(0, 0)) +
+  coord_flip(clip = "off") +
+  theme_bw() +
+  labs(title = "Turf") +
+  theme(axis.title = element_blank(),
+        axis.text.y = element_blank(),
+        axis.ticks.y = element_blank(),
+        axis.text.x = element_text(angle = 0, size = 8),
+        plot.title = element_text(hjust = 0.5, size = 10),
+        panel.grid = element_blank(),
+        plot.margin = margin(5, 2, 5, 0),
+        aspect.ratio = length(levels(lfc_all_plot$OTU)) / 3)  # Square cells
+
+# Combine the two heatmaps side by side
+site_heatmaps <- plot_grid(mxg_heatmap, grass_heatmap,
+                           ncol = 2,
+                           align = "v",
+                           axis = "lr")
+
+# ==============================================================================
+# Panel C: AMF - Phylogenetic Tree
 # ==============================================================================
 
 # Load data
@@ -373,66 +292,13 @@ colors <- colors %>%
   select(label, colour) %>%
   distinct()
 
-# Create boxplots of relative abundance for each study
+# ==============================================================================
+# Panel D: AMF - Presence/Absence Across Studies
+# ==============================================================================
 
-# LAMPS 2022
+# Create presence/absence heatmap for cross-study comparison
 lamps_22_amf_df <- psmelt(lamps_22_amf)
-lamps_22_amf_plot <- lamps_22_amf_df %>%
-  group_by(Sample) %>%
-  mutate(TotalAbundance = sum(Abundance)) %>%
-  ungroup() %>%
-  mutate(RelAbund = Abundance / TotalAbundance) %>%
-  filter(OTU %in% WSA_corr_amf_ASVs) %>%
-  mutate(OTU = factor(OTU, levels = tip_order),
-         Genus = ifelse(is.na(Genus), "Unclassified Glomerales", Genus))
 
-a1 <- ggplot(lamps_22_amf_plot, aes(x = OTU, y = RelAbund, color = Genus)) +
-  geom_boxplot() +
-  coord_flip() +
-  scale_color_manual(values = c("g__Glomus" = "#a6cee3",
-                                "Unclassified Glomerales" = "#b15928")) +
-  ylab("Relative Abundance") +
-  ggtitle("LAMPS 2022 AMF") +
-  theme_bw() + 
-  theme(axis.title.y = element_blank(),
-        axis.text.y = element_blank(),
-        legend.position = "none")
-
-# Energy Farm
-ef_amf_df <- psmelt(ef_AMF_physeq)
-ef_amf_plot <- ef_amf_df %>%
-  group_by(Sample) %>%
-  mutate(TotalAbundance = sum(Abundance)) %>%
-  ungroup() %>%
-  mutate(RelAbund = Abundance / TotalAbundance) %>%
-  filter(OTU %in% ef_corr_taxa$ASV_EF) %>%
-  left_join(ef_corr_taxa, by = c("OTU" = "ASV_EF")) %>%
-  select(ASV_LAMPS_22, RelAbund, genus)
-
-# Add missing ASVs
-missing_ASVs <- setdiff(WSA_corr_amf_ASVs, ef_amf_plot$ASV_LAMPS_22)
-missing_df <- data.frame(
-  ASV_LAMPS_22 = missing_ASVs,
-  RelAbund = rep(NA, length(missing_ASVs)),
-  genus = rep(NA, length(missing_ASVs))
-)
-ef_amf_plot <- rbind(ef_amf_plot, missing_df) %>%
-  mutate(ASV_LAMPS_22 = factor(ASV_LAMPS_22, levels = tip_order))
-
-a2 <- ggplot(ef_amf_plot, aes(x = ASV_LAMPS_22, y = RelAbund, color = genus)) +
-  geom_boxplot() +
-  coord_flip() +
-  ylim(0, 0.5) +
-  scale_color_manual(values = c("g__Glomus" = "#a6cee3",
-                                "Unclassified Glomerales" = "#b15928")) +
-  theme_bw() +
-  ylab("Relative Abundance") +
-  ggtitle("Energy Farm AMF") +
-  theme(axis.title.y = element_blank(),
-        axis.text.y = element_blank(),
-        legend.position = "none")
-
-# Create presence/absence heatmap
 lamps_22_amf_pa <- lamps_22_amf_df %>%
   filter(Treatment == "Miscanthus",
          OTU %in% WSA_corr_amf_ASVs) %>%
@@ -442,6 +308,7 @@ lamps_22_amf_pa <- lamps_22_amf_df %>%
   dplyr::rename(ASV = OTU) %>%
   mutate(Study = "LAMPS 2022")
 
+ef_amf_df <- psmelt(ef_AMF_physeq)
 ef_amf_pa <- ef_amf_df %>%
   filter(crop == "MXG",
          OTU %in% ef_corr_taxa$ASV_EF) %>%
@@ -482,26 +349,38 @@ pa_amf <- ggplot(combined_pa_amf, aes(x = Study, y = ASV, fill = fill_color)) +
         plot.margin = margin(10, 5, 10, 0),
         panel.grid.major = element_blank())
 
-# Combine AMF panels
-c1 <- plot_grid(a, a2, a1,
-                rel_widths = c(0.5, 0.25, 0.25),
-                nrow = 1)
-
-c4 <- plot_grid(a, pa_amf, 
-                ncol = 2,
-                align = "h",
-                axis = "tb",
-                rel_widths = c(0.9, 0.1))
-
 # ==============================================================================
-# Combine all panels into final figure
+# Assemble Final Figure
 # ==============================================================================
 
-fig4 <- plot_grid(c3, c4,
-                  align = "h",
-                  ncol = 1,
-                  labels = c("a)", "b)"),
-                  rel_heights = c(4, 1))
+# First row: panels a and b - align plot panels, not axis text
+top_row <- plot_grid(
+  amf_lfc, 
+  site_heatmaps,
+  ncol = 2,
+  labels = c("a)", "b)"),
+  rel_widths = c(1, 0.8),
+  align = "hv",     # Align both horizontally and vertically
+  axis = "tblr"     # Align all four sides of plot panels
+)
 
-# Display figure
+# Second row: panels c and d  
+bottom_row <- plot_grid(
+  a, 
+  pa_amf,
+  ncol = 2,
+  labels = c("c)", "d)"),
+  rel_widths = c(1, 0.5),
+  align = "hv",
+  axis = "tblr"
+)
+
+# Combine rows
+fig4 <- plot_grid(
+  top_row,
+  bottom_row,
+  ncol = 1,
+  rel_heights = c(1, 1)
+)
+
 print(fig4)

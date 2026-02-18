@@ -80,6 +80,8 @@ p2 <- ggplot() +
   xlab(x_lab) +
   ylab(y_lab) + 
   theme_bw() +
+  geom_hline(yintercept = 0, linewidth = 1, alpha = 0.5) +
+  geom_vline(xintercept = 0, linewidth = 1, alpha = 0.5) +
   scale_color_manual(values = c("Grass" = '#1b9e77', "Maize" = '#d95f02', "Miscanthus" = '#7570b3'),
                      breaks = c("Maize", "Miscanthus", "Grass"),
                      labels = c("Maize", "Miscanthus", "Turfgrass"),
@@ -165,6 +167,8 @@ amf_1 <- ggplot() +
   xlab(x_lab) +
   ylab(y_lab) + 
   theme_bw() +
+  geom_hline(yintercept = 0, linewidth = 1, alpha = 0.5) +
+  geom_vline(xintercept = 0, linewidth = 1, alpha = 0.5) +
   scale_color_manual(values = c("Grass" = '#1b9e77', "Maize" = '#d95f02', "Miscanthus" = '#7570b3'),
                      breaks = c("Maize", "Miscanthus", "Grass"),
                      labels = c("Maize", "Miscanthus", "Turfgrass"),
