@@ -154,11 +154,22 @@ gt(table_3) %>% gtsave(here("output", "tables", "table_3.rtf"))
 asv_bacteria <- read_csv(here("data", "WSA_correlated_3_sites.csv"))
 asv_amf <- read_csv(here("data", "WSA_correlated_AMF.csv"))
 
+bacteria_corr <- read_csv(here("data", "SUPP_correlation.csv")) %>%
+  filter(Amplicon == "16S") %>%
+  mutate(Correlation = round(Correlation, 3))
+
+amf_corr <- read_csv(here("data", "SUPP_correlation.csv")) %>%
+  filter(Amplicon == "AMF") %>%
+  mutate(Correlation = round(Correlation, 3))
+
 tax_bacteria <- tax_table(ps_bac) %>%
   as.data.frame() %>%
   rownames_to_column(var = "OTU") %>%
   filter(OTU %in% asv_bacteria$OTU) %>%
   mutate(Species = NA)
+
+tax_bacteria <- left_join(tax_bacteria, bacteria_corr %>% select(ASV, Correlation), by = c("OTU" = "ASV")) %>%
+  select(OTU, Correlation, Kingdom, Phylum, Class, Order, Family, Genus, Species)
 
 tax_amf <- tax_table(ps_amf) %>%
   as.data.frame() %>%
@@ -166,6 +177,9 @@ tax_amf <- tax_table(ps_amf) %>%
   filter(OTU %in% asv_amf$OTU) %>%
   mutate(across(c(Kingdom, Phylum, Class, Order, Family, Genus, Species), 
                 ~sub("^[kpcofgs]__", "", .)))
+
+tax_amf <- left_join(tax_amf, amf_corr %>% select(ASV, Correlation), by = c("OTU" = "ASV")) %>%
+  select(OTU, Correlation, Kingdom, Phylum, Class, Order, Family, Genus, Species)
 
 tax_combined <- rbind(tax_bacteria, tax_amf) %>%
   mutate(across(everything(), ~replace(., is.na(.), "-")))

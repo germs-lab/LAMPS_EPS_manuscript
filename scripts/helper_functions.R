@@ -200,7 +200,8 @@ cyto_gephi_output <- function(graph_with_all_attributes, out_path, treatment, ne
   names(gephi_node_table)[1] <- "Id"
   
   gephi_edge_table <- edge_table
-  names(gephi_edge_table)[2:3] <- c("Source", "Target")
+  names(gephi_edge_table)[names(gephi_edge_table) == "node1"] <- "Source"
+  names(gephi_edge_table)[names(gephi_edge_table) == "node2"] <- "Target"
   gephi_edge_table$Type <- rep("Undirected", nrow(gephi_edge_table))
   
   write.table(
@@ -290,8 +291,8 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
   
   # For bipartite networks, zero out within-group correlations
   if (network_type == "Bacteria-AMF") {
-    id_16s <- which(grepl("16S", names(abd_cor)))
-    id_amf <- which(grepl("AMF", names(abd_cor)))
+    id_16s <- which(grepl("16S", colnames(abd_cor)))
+    id_amf <- which(grepl("AMF", colnames(abd_cor)))
     
     sub_cor_matrix <- abd_cor
     sub_cor_matrix[id_16s, id_16s] <- 0
@@ -457,6 +458,7 @@ calc_incomplete_links <- function(edge_df, df_combined, soil_data, filter_agg_co
 plot_links_linear <- function(data) {
     ggplot(data, aes(x = n_links, y = `WSA_%`)) +
       geom_point(aes(color = Treatment.x, shape = Site.x), size = 4) +
+      geom_smooth(method = "lm", se = FALSE, color = "black", linewidth = 1) +
       stat_cor(aes(label = paste(..rr.label.., ..p.label.., sep = "~`,`~")),
                label.x.npc = "left", label.y.npc = "top", size = 4) +
       scale_color_manual(name = "Treatment",
