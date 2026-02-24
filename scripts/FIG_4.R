@@ -131,13 +131,13 @@ amf_lfc <- lfc_all_plot %>%
                                "negative" = "#fdc086"),
                     guide = "none") +
   scale_x_discrete(expand = c(0, 0)) +  # Remove axis expansion for alignment
-  labs(x = NULL,  # Remove axis label for cleaner alignment
+  labs(x = NULL,  
        y = "Mean Log2 Fold Change (Perennial vs. Annual)") +
   theme_bw() +
   theme(legend.position = c(0.8, 0.3),
         legend.background = element_rect(fill = "white", color = "gray50"),
-        text = element_text(size = 14),
-        axis.text.y = element_text(size = 8))  # Match size with heatmaps
+        text = element_text(size = 20),
+        axis.text.y = element_text(size = 20))
 
 # Show results
 print(amf_lfc)
@@ -158,15 +158,16 @@ mxg_heatmap <- ps_df %>%
   geom_tile(color = "black", linewidth = 0.5) +
   scale_fill_manual(values = c("0" = "white", "1" = "#7570b3"),
                     guide = "none") +
-  scale_y_discrete(limits = c("Northwest", "Central", "Southeast")) +
+  scale_y_discrete(limits = c("Northwest", "Central", "Southeast"),
+                   labels = c("Northwest" = "N", "Central" = "C", "Southeast" = "S")) +
   scale_x_discrete(drop = FALSE, expand = c(0, 0)) +
-  coord_flip(clip = "off") +
+  coord_flip() +
   theme_bw() +
   labs(title = "Mxg") +
   theme(axis.title = element_blank(),
         axis.text.y = element_blank(),
         axis.ticks.y = element_blank(),
-        axis.text.x = element_text(angle = 0, size = 8),
+        axis.text.x = element_text(angle = 0, size = 12, vjust = 0.5),
         plot.title = element_text(hjust = 0.5, size = 10),
         panel.grid = element_blank(),
         plot.margin = margin(5, 2, 5, 0),
@@ -184,15 +185,16 @@ grass_heatmap <- ps_df %>%
   geom_tile(color = "black", linewidth = 0.5) +
   scale_fill_manual(values = c("0" = "white", "1" = "#1b9e77"),
                     guide = "none") +
-  scale_y_discrete(limits = c("Northwest", "Central", "Southeast")) +
+  scale_y_discrete(limits = c("Northwest", "Central", "Southeast"),
+                   labels = c("Northwest" = "N", "Central" = "C", "Southeast" = "S")) +
   scale_x_discrete(drop = FALSE, expand = c(0, 0)) +
-  coord_flip(clip = "off") +
+  coord_flip() +
   theme_bw() +
   labs(title = "Turf") +
   theme(axis.title = element_blank(),
         axis.text.y = element_blank(),
         axis.ticks.y = element_blank(),
-        axis.text.x = element_text(angle = 0, size = 8),
+        axis.text.x = element_text(angle = 0, size = 12, vjust = 0.5),
         plot.title = element_text(hjust = 0.5, size = 10),
         panel.grid = element_blank(),
         plot.margin = margin(5, 2, 5, 0),
@@ -274,12 +276,13 @@ tax_table(lamps_22_amf_subset) <- as.matrix(tax)
 a <- plot_tree(lamps_22_amf_subset, 
                label.tips = "taxa_names", 
                ladderize = TRUE, 
-               color = "Genus") + 
+               color = "Genus",
+              nodelabf = nodeplotblank) + 
   scale_color_manual(values = c("Glomus" = "#a6cee3",
                                 "Unclassified Glomerales" = "#b15928")) + 
-  theme(legend.position = "left",
+  theme(legend.position = "bottom",
         margins = margin(5, 5, 5, 5),
-        axis.text = element_text(size = 12))
+        axis.text = element_text(size = 20))
 
 # Extract tip order and colors
 plot_data <- a$data
@@ -338,16 +341,22 @@ combined_pa_amf <- rbind(combined_pa_amf, missing_rows) %>%
 
 # Create presence/absence heatmap
 pa_amf <- ggplot(combined_pa_amf, aes(x = Study, y = ASV, fill = fill_color)) +
-  geom_tile(color = "black", linewidth = 0) +
+  geom_tile(color = "black", linewidth = 0.5) +
   scale_fill_identity() +
+  scale_x_discrete(expand = c(0, 0),
+limits = c("LAMPS 2022", "Energy Farm"),
+labels = c("LAMPS 2022" = "L22", "Energy Farm" = "EF")) +
+  scale_y_discrete(expand = c(0, 0)) +
   theme_bw() +
   theme(legend.position = "none",
         axis.title.y = element_blank(),
         axis.title.x = element_blank(),
+        axis.ticks.y = element_blank(),
         axis.text.y = element_blank(), 
-        axis.text.x = element_text(angle = 90, hjust = 1),
+        axis.text.x = element_text(angle = 90, size = 10, vjust = 0.5),
         plot.margin = margin(10, 5, 10, 0),
-        panel.grid.major = element_blank())
+        panel.grid.major = element_blank(),
+        aspect.ratio = length(levels(combined_pa_amf$ASV)) / 2)  # Square cells
 
 # ==============================================================================
 # Assemble Final Figure

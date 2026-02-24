@@ -112,7 +112,8 @@ bac_lfc <- lfc_all_plot %>%
   theme_bw() +
   theme(legend.position = c(0.8, 0.3),
         legend.background = element_rect(fill = "white", color = "gray50"),
-        text = element_text(size = 14))
+        text = element_text(size = 20),
+      axis.text.y = element_text(size = 10))
 
 # Show plot
 print(bac_lfc)
@@ -133,7 +134,8 @@ mxg_heatmap <- ps_df %>%
   geom_tile(color = "black", linewidth = 0.5) +
   scale_fill_manual(values = c("0" = "white", "1" = "#7570b3"),
                     guide = "none") +
-  scale_y_discrete(limits = c("Northwest", "Central", "Southeast")) +
+  scale_y_discrete(limits = c("Northwest", "Central", "Southeast"),
+                   labels = c("Northwest" = "N", "Central" = "C", "Southeast" = "S")) +
   scale_x_discrete(drop = FALSE, expand = c(0, 0)) +
   coord_flip() +
   theme_bw() +
@@ -141,8 +143,8 @@ mxg_heatmap <- ps_df %>%
   theme(axis.title = element_blank(),
         axis.text.y = element_blank(),
         axis.ticks.y = element_blank(),
-        axis.text.x = element_text(angle = 0, size = 8),
-        plot.title = element_text(hjust = 0.5, size = 10),
+        axis.text.x = element_text(angle = 0 , size = 11, vjust = 0.5),
+        plot.title = element_text(hjust = 0.5, size = 12),
         panel.grid = element_blank(),
         plot.margin = margin(5, 2, 5, 0),
         aspect.ratio = length(levels(lfc_all_plot$OTU)) / 3)
@@ -159,7 +161,8 @@ grass_heatmap <- ps_df %>%
   geom_tile(color = "black", linewidth = 0.5) +
   scale_fill_manual(values = c("0" = "white", "1" = "#1b9e77"),
                     guide = "none") +
-  scale_y_discrete(limits = c("Northwest", "Central", "Southeast")) +
+  scale_y_discrete(limits = c("Northwest", "Central", "Southeast"),
+                   labels = c("Northwest" = "N", "Central" = "C", "Southeast" = "S")) +
   scale_x_discrete(drop = FALSE, expand = c(0, 0)) +
   coord_flip() +
   theme_bw() +
@@ -167,8 +170,8 @@ grass_heatmap <- ps_df %>%
   theme(axis.title = element_blank(),
         axis.text.y = element_blank(),
         axis.ticks.y = element_blank(),
-        axis.text.x = element_text(angle = 0, size = 8),
-        plot.title = element_text(hjust = 0.5, size = 10),
+        axis.text.x = element_text(angle = 0, size = 11, vjust = 0.5),
+        plot.title = element_text(hjust = 0.5, size = 12),
         panel.grid = element_blank(),
         plot.margin = margin(5, 2, 5, 0),
       aspect.ratio = length(levels(lfc_all_plot$OTU)) / 3)
@@ -270,9 +273,11 @@ phy_tree(lamps_22_16S_subset) <- fitGTR_16S$tree
 p <- plot_tree(lamps_22_16S_subset, 
                label.tips = "taxa_names", 
                ladderize = TRUE, 
-               color = "Phylum") + 
+               color = "Phylum",
+               nodelabf = nodeplotblank) + 
   theme(legend.position = "left",
-        plot.margin = margin(5, 0, 5, 5))
+        plot.margin = margin(5, 0, 5, 5),
+      text = element_text(size = 20))
 
 # Extract tip order and colors for consistent plotting
 plot_data <- p$data
@@ -347,16 +352,21 @@ combined_pa <- rbind(combined_pa, missing_rows) %>%
 
 # Create presence/absence heatmap
 pa_16S <- ggplot(combined_pa, aes(x = Study, y = ASV, fill = fill_color)) +
-  geom_tile(color = "black", linewidth = 0) +
+  geom_tile(color = "black", linewidth = 0.5) +
   scale_fill_identity() +
+  scale_x_discrete(expand = c(0, 0),
+                   limits = c("LAMPS 2022", "Energy Farm", "LAMPS 2018"),
+                   labels = c("LAMPS 2022" = "L22", "Energy Farm" = "EF", "LAMPS 2018" = "L18")) +
+  scale_y_discrete(expand = c(0, 0)) +
   theme_bw() +
   theme(legend.position = "none",
-        axis.title.y = element_blank(),
-        axis.title.x = element_blank(),
-        axis.text.y = element_blank(), 
-        axis.text.x = element_text(angle = 90, hjust = 1),
+        axis.title = element_blank(),
+        axis.text.y = element_blank(),
+        axis.ticks.y = element_blank(),
+        axis.text.x = element_text(angle = 90, size = 10, vjust = 0.5),
+        panel.grid = element_blank(),
         plot.margin = margin(5, 5, 5, 0),
-        panel.grid.major = element_blank())
+        aspect.ratio = length(levels(lfc_all_plot$OTU)) / 3)
 
 # ==============================================================================
 # Assemble Final Figure
