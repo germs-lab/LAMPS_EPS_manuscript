@@ -6,8 +6,8 @@
 # Miscellaneous
 # ==============================================================================
 
-# Function to update phylum names to reflect "new" taxonomic guidelines. For
-# more information, see:
+# Function to update phylum names to reflect new prokaryotic taxonomic guidelines.
+# For more information, see:
 # https://ftp.ncbi.nih.gov/pub/taxonomy/Major_taxonomic_updates_2023.txt
 
 update_phylum_names <- function(physeq) {
@@ -420,7 +420,7 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
 }
 
 # ==============================================================================
-# Network Links Analysis and Plotting Functions (for FIG_5 and 6)
+# Network Links Analysis and Plotting Functions (FIG_5)
 # ==============================================================================
 
 # Calculate incomplete links (at least one ASV present in sample)
@@ -434,11 +434,11 @@ calc_incomplete_links <- function(edge_df, df_combined, soil_data, filter_agg_co
     left_join(df_combined %>% select(ASV, Sample_id, Site, Treatment),
               by = c("Source" = "ASV", "Site", "Treatment"),
               relationship = "many-to-many") %>%
-    rename(Sample_Source = Sample_id) %>%
+    dplyr::rename(Sample_Source = Sample_id) %>%
     left_join(df_combined %>% select(ASV, Sample_id, Site, Treatment),
               by = c("Target" = "ASV", "Site", "Treatment"),
               relationship = "many-to-many") %>%
-    rename(Sample_Target = Sample_id) %>%
+    dplyr::rename(Sample_Target = Sample_id) %>%
     mutate(
       matched_sample = coalesce(Sample_Source, Sample_Target),
       link_type = case_when(

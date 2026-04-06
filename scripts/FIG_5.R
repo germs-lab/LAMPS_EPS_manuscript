@@ -194,13 +194,15 @@ combined_node_data$Site <- factor(combined_node_data$Site,
 combined_node_data$Treatment <- factor(combined_node_data$Treatment, 
                                        levels = c("Maize", "Miscanthus", "Grass"))
 
+write.csv(combined_node_data, here("output", "combined_node_data.csv"), row.names = FALSE)
+
 # ==============================================================================
 # Prepare ASV Presence Data
 # ==============================================================================
 # Load soil metadata
 soil_data <- read_csv(here("data", "LAMPS_EPS_metadata.csv"), show_col_types = FALSE)
 soil_data <- soil_data %>%
-  rename(Sample_id = Sample_I.D.)
+  dplyr::rename(Sample_id = `Sample_I.D.`)
 
 ps_16S <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
 ps_AMF <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
@@ -240,38 +242,3 @@ fig5 <- plot_grid(b1, b2, b3, ncol = 1, align = "v")
 
 # Display figure 5
 print(fig5)
-
-# ==============================================================================
-# Figure 6: Network Links vs WSA with Power Law Fits
-# ==============================================================================
-
-# Generate plots with linear regression
-p2 <- plot_links_linear(bac_amf_links)
-p3 <- plot_links_linear(amf_amf_links)
-p2n <- p2 + theme(legend.position = "none") 
-p3n <- p3 + theme(legend.position = "none")
-
-# Generate plots with power law fit
-pow1 <- plot_links_wsa(bac_bac_links)
-pow2 <- plot_links_wsa(bac_amf_links)
-pow3 <- plot_links_wsa(amf_amf_links)
-
-pow1n <- pow1 + theme(legend.position = "none")
-
-# Extract legend from one plot
-pow_leg <- get_legend(
-  pow1 + theme(legend.position = "right",
-               legend.title = element_text(size=10),
-               legend.text = element_text(size=9))
-)
-
-# Arrange plots with legend
-fig6 <- plot_grid(
-  plot_grid(pow1n, p2n, p3n, labels = c("a)", "b)", "c)"),
-            ncol = 1, align = "v"),
-  pow_leg,
-  ncol = 2,
-  rel_widths = c(1, 0.2)
-)
-
-print(fig6)

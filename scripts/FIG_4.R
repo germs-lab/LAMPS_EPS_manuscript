@@ -289,7 +289,7 @@ plot_data <- a$data
 tip_order <- plot_data$OTU[order(plot_data$y)]
 tip_order <- tip_order[!is.na(tip_order)]
 
-colors <- ggplot_build(a)$data[[6]]
+colors <- ggplot_build(a)$data[[4]]
 colors <- colors %>%
   filter(!is.na(label)) %>%
   select(label, colour) %>%

@@ -10,7 +10,7 @@ library(here)
 here()
 
 # =============================================================================
-# FIG S1: Venn Diagrams of ASVs by Treatment
+# FIG S2: Venn Diagrams of ASVs by Treatment
 # =============================================================================
 
 # Function to create ASV lists for Venn diagram
@@ -43,7 +43,7 @@ venn_amf <- ggvenn(get_asv_lists(ps_AMF), show_percentage = FALSE, fill_color = 
 plot_grid(venn_16S, venn_amf, labels = c("a)", "b)"))
 
 # =============================================================================
-# FIG S2: Relative Abundance Plots
+# FIG S3: Relative Abundance Plots
 # =============================================================================
 
 # Treatment label mapping
@@ -226,7 +226,7 @@ print(combined_plot)
 
 
 # =============================================================================
-# FIG S3: qPCR plots
+# FIG S4: qPCR plots
 # =============================================================================
 
 # read in data

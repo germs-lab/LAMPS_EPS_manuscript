@@ -1,10 +1,7 @@
-# ==============================================================================
-# Generate all tables for manuscript
-# ==============================================================================
-
 library(phyloseq)
 library(tidyverse)
 library(vegan)
+library(emmeans)
 library(gt)
 library(here)
 
@@ -49,26 +46,7 @@ dist_bac <- vegdist(otu_hel_bac, method = "bray")
 dist_amf <- vegdist(otu_hel_amf, method = "bray")
 
 # ==============================================================================
-# TABLE 1: Variance Partitioning
-# ==============================================================================
-
-bac_varpart <- varpart(dist_bac, ~site_bac, ~treatment_bac, soil_data_bac)
-amf_varpart <- varpart(dist_amf, ~site_amf, ~treatment_amf, soil_data_amf)
-
-table_1 <- tibble(
-  Component = c("Site", "Treatment", "Soil Properties", "Site:Treatment",
-                "Site:Soil Properties", "Treatment:Soil Properties",
-                "Site:Treatment:Soil Properties", "Residual"),
-  `Bacteria Adj. R$^{2}$` = round(bac_varpart$part$indfract$Adj.R.square, 3),
-  `AMF Adj. R$^{2}$` = round(amf_varpart$part$indfract$Adj.R.square, 3),
-  Difference = round(bac_varpart$part$indfract$Adj.R.square - 
-                     amf_varpart$part$indfract$Adj.R.square, 3)
-)
-
-gt(table_1) %>% gtsave(here("output", "tables", "table_1.rtf"))
-
-# ==============================================================================
-# TABLE 2: PERMANOVA Results
+# TABLE 3: PERMANOVA Results
 # ==============================================================================
 
 bac_perm <- adonis2(dist_bac ~ Site * Treatment, by = "terms",
@@ -100,7 +78,7 @@ table_2 <- rbind(
 gt(table_2) %>% gtsave(here("output", "tables", "table_2.rtf"))
 
 # ==============================================================================
-# TABLE 3: db-RDA Results
+# TABLE 4: dbRDA Results
 # ==============================================================================
 
 dbrda_bac <- dbrda(otu_hel_bac ~ BD + WSA + EPS + Root_Density + 
@@ -148,7 +126,7 @@ table_3 <- data.frame(
 gt(table_3) %>% gtsave(here("output", "tables", "table_3.rtf"))
 
 # ==============================================================================
-# TABLE S1: Taxonomy of WSA-correlated ASVs
+# TABLE S2: Taxonomy of WSA-correlated ASVs
 # ==============================================================================
 
 asv_bacteria <- read_csv(here("data", "WSA_correlated_3_sites.csv"))
@@ -185,3 +163,59 @@ tax_combined <- rbind(tax_bacteria, tax_amf) %>%
   mutate(across(everything(), ~replace(., is.na(.), "-")))
 
 gt(tax_combined) %>% gtsave(here("output", "tables", "TABLE_S1.rtf"))
+
+# ==============================================================================
+# TABLE S3: Network Analysis Metrics
+# ==============================================================================
+
+combined_node_data <- read_csv(here("output", "combined_node_data.csv"), show_col_types = FALSE)
+
+response_vars <- c("pi", "zi")
+network_types <- c("Bacteria-Bacteria", "Bacteria-AMF", "AMF-AMF")
+
+results <- list()
+
+for (nt in network_types) {
+  for (rv in response_vars) {
+    df <- combined_node_data %>%
+      filter(Network_Type == nt)
+    
+    if (nt %in% c("Bacteria-AMF", "AMF-AMF")) {
+      df <- df %>%
+        filter(!(amplicon == "16S" & WSA_correlated == "No"))
+    } else {
+      df <- df %>%
+        filter(WSA_correlated == "Yes")
+    }
+    
+    lm_fit <- lm(as.formula(paste(rv, "~ Treatment")), data = df)
+    emm <- emmeans(lm_fit, pairwise ~ Treatment)
+    ctr <- as.data.frame(emm$contrasts)
+    ctr$Response <- rv
+    ctr$Network_Type <- nt
+    
+    results[[paste(nt, rv, sep = "_")]] <- ctr
+  }
+}
+
+table_s3 <- bind_rows(results) %>%
+  select(Network_Type, Response, everything()) %>%
+  mutate(
+    p.value = ifelse(p.value < 0.001, "< 0.001", sprintf("%.3f", p.value)),
+    estimate = round(estimate, 3),
+    SE = round(SE, 3),
+    t.ratio = round(t.ratio, 3),
+    df = round(df, 1)
+  ) %>%
+  rename(
+    "Network Type" = Network_Type,
+    "Response" = Response,
+    "Contrast" = contrast,
+    "Estimate" = estimate,
+    "SE" = SE,
+    "df" = df,
+    "t-ratio" = t.ratio,
+    "P-value" = p.value
+  ) %>%
+  gt(groupname_col = c("Network Type", "Response")) %>%
+  gtsave(here("output", "tables", "Table_S3.rtf"))
