@@ -1,3 +1,5 @@
+# SETUP ----
+
 library(phyloseq)
 library(tidyverse)
 library(ggvenn)
@@ -10,7 +12,73 @@ library(here)
 here()
 
 # =============================================================================
-# FIG S2: Venn Diagrams of ASVs by Treatment
+# FIG S1: Water-Stable Aggregates ----
+# =============================================================================
+
+wsa_data <- read_csv(here("data", "LAMPS_EPS_metadata.csv"), show_col_types = FALSE) %>%
+  select(Sample_I.D., Site, Treatment, `WSA_%`) %>%
+    mutate(Treatment = str_replace(Treatment, "Grass", "Turfgrass"))
+
+# Set factor levels for plotting
+wsa_data$Site <- factor(wsa_data$Site, 
+                         levels = c("Northwest", "Central", "Southeast"))
+wsa_data$Treatment <- factor(wsa_data$Treatment, 
+                              levels = c("Maize", "Miscanthus", "Turfgrass"))
+
+# Calculate significance for each site
+sites <- c("Northwest", "Central", "Southeast")
+all_comps <- list(c("Maize", "Miscanthus"), 
+                  c("Maize", "Turfgrass"), 
+                  c("Miscanthus", "Turfgrass"))
+
+sig_comps_list <- lapply(sites, function(site) {
+  site_data <- wsa_data[wsa_data$Site == site, ]
+  p_vals <- c(
+    t.test(site_data$`WSA_%`[site_data$Treatment == "Maize"],
+           site_data$`WSA_%`[site_data$Treatment == "Miscanthus"])$p.value,
+    t.test(site_data$`WSA_%`[site_data$Treatment == "Maize"],
+           site_data$`WSA_%`[site_data$Treatment == "Turfgrass"])$p.value,
+    t.test(site_data$`WSA_%`[site_data$Treatment == "Miscanthus"],
+           site_data$`WSA_%`[site_data$Treatment == "Turfgrass"])$p.value
+  )
+  p_adj <- p.adjust(p_vals, method = "BH")
+  all_comps[p_adj < 0.05]
+})
+
+wsa_plot <- ggplot(wsa_data, aes(x = Treatment, y = `WSA_%`, fill = Treatment)) +
+  geom_boxplot(alpha = 0.5, outliers = FALSE) +
+  geom_jitter(aes(color = Treatment), width = 0.2, alpha = 0.7, size = 4) +
+  facet_wrap(~Site) +
+  scale_fill_manual(values = c("Maize" = "#d95f02", 
+                               "Miscanthus" = "#7570b3", 
+                               "Turfgrass" = "#1b9e77")) + 
+  scale_color_manual(values = c("Maize" = "#d95f02", 
+                                "Miscanthus" = "#7570b3", 
+                                "Turfgrass" = "#1b9e77")) +
+  xlab("Plant Cover") +
+  ylab("Water-Stable Aggregates (%)") +
+  labs(fill = "Plant Cover", color = "Plant Cover") +
+  theme_bw() +
+  theme(text = element_text(size = 16),
+        axis.text.x = element_text(angle = 45, hjust = 1))
+
+for (i in seq_along(sites)) {
+  if (length(sig_comps_list[[i]]) > 0) {
+    wsa_plot <- wsa_plot + 
+      stat_compare_means(
+        data = wsa_data[wsa_data$Site == sites[i], ],
+        comparisons = sig_comps_list[[i]],
+        method = "t.test",
+        label = "p.signif",
+        size = 5,
+        fontface = "bold")
+  }
+}
+
+print(wsa_plot)
+
+# =============================================================================
+# FIG S3: Venn Diagrams of ASVs by Treatment ----
 # =============================================================================
 
 # Function to create ASV lists for Venn diagram
@@ -43,7 +111,7 @@ venn_amf <- ggvenn(get_asv_lists(ps_AMF), show_percentage = FALSE, fill_color = 
 plot_grid(venn_16S, venn_amf, labels = c("a)", "b)"))
 
 # =============================================================================
-# FIG S3: Relative Abundance Plots
+# FIG S4: Relative Abundance Plots ----
 # =============================================================================
 
 # Treatment label mapping
@@ -226,7 +294,7 @@ print(combined_plot)
 
 
 # =============================================================================
-# FIG S4: qPCR plots
+# FIG S5: qPCR plots ----
 # =============================================================================
 
 # read in data

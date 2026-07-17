@@ -1,8 +1,7 @@
 # ==============================================================================
-# Figures 5 & 6: Co-occurrence Network Analysis and WSA Correlations
+# Figure 5: Co-occurrence Network Analysis
 # Purpose: Analyze bacterial-AMF, bacterial-bacterial, and AMF-AMF co-occurrence
-#          networks across sites and treatments, then correlate network 
-#          complexity with water stable aggregates
+#          networks across sites and treatments
 # ==============================================================================
 
 # Load required libraries
@@ -23,7 +22,7 @@ here()
 source(here("scripts", "helper_functions.R"))
 
 # ==============================================================================
-# Figure 5: Network Analysis Across Sites and Treatments
+# Figure 5a-c: Network Analysis Across Sites and Treatments ----
 # ==============================================================================
 
 # Define analysis parameters
@@ -36,7 +35,7 @@ all_network_stats <- list()
 
 # NOTE: running the code below will create an /output folder in the project 
 #       directory to hold the output files of the network analysis
-# NOTE: to see network stats for each combination, use show_stats = TRUE 
+ 
 
 for (net_type in network_types) {
   for (site in sites) {
@@ -52,7 +51,8 @@ for (net_type in network_types) {
           treatment = treatment,
           network_type = net_type,
           min_occurrence = 2,
-          correlation_cutoff = ifelse(net_type == "AMF-AMF", 0.4, 0.757)
+          correlation_cutoff = ifelse(net_type == "AMF-AMF", 0.4, 0.757),
+          show_stats = FALSE    # to see network stats for each combination, use show_stats = TRUE                                        
         )
         all_network_stats[[length(all_network_stats) + 1]] <- stats
       }, error = function(e) {
@@ -63,7 +63,7 @@ for (net_type in network_types) {
 }
 
 # ==============================================================================
-# Combine Edge Files for FIG_6 Analysis
+# Combine Edge Files
 # ==============================================================================
 
 # Load WSA-correlated ASVs
@@ -197,7 +197,7 @@ combined_node_data$Treatment <- factor(combined_node_data$Treatment,
 write.csv(combined_node_data, here("output", "combined_node_data.csv"), row.names = FALSE)
 
 # ==============================================================================
-# Prepare ASV Presence Data
+# Prepare ASV Presence Data ----
 # ==============================================================================
 # Load soil metadata
 soil_data <- read_csv(here("data", "LAMPS_EPS_metadata.csv"), show_col_types = FALSE)
@@ -231,7 +231,7 @@ bac_amf_links <- calc_incomplete_links(combined_bac_amf, df_combined, soil_data)
 amf_amf_links <- calc_incomplete_links(combined_amf_amf, df_combined, soil_data)
 
 # ==============================================================================
-# Generate Figure 5: Barplots of Network Links by Treatment
+# Generate Figure 5d-f: Barplots of Network Links by Treatment ----
 # ==============================================================================
 
 b1 <- plot_treatment_barplot(bac_bac_links)

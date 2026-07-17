@@ -14,7 +14,7 @@ library(here)
 here()
 
 # ==============================================================================
-# Panel A: 16S Bacterial Communities (dbRDA2 vs dbRDA3)
+# Panel A: 16S Bacterial Communities (dbRDA2 vs dbRDA3) ----
 # ==============================================================================
 
 # Load phyloseq object
@@ -80,8 +80,8 @@ p2 <- ggplot() +
   xlab(x_lab) +
   ylab(y_lab) + 
   theme_bw() +
-  geom_hline(yintercept = 0, linewidth = 1, alpha = 0.5) +
-  geom_vline(xintercept = 0, linewidth = 1, alpha = 0.5) +
+  # geom_hline(yintercept = 0, linewidth = 1, alpha = 0.5) +
+  # geom_vline(xintercept = 0, linewidth = 1, alpha = 0.5) +
   scale_color_manual(values = c("Grass" = '#1b9e77', "Maize" = '#d95f02', "Miscanthus" = '#7570b3'),
                      breaks = c("Maize", "Miscanthus", "Grass"),
                      labels = c("Maize", "Miscanthus", "Turfgrass"),
@@ -97,7 +97,7 @@ p2 <- ggplot() +
                      breaks = c("Northwest", "Central", "Southeast"))
 
 # ==============================================================================
-# Panel B: AMF Communities (dbRDA1 vs dbRDA2)
+# Panel B: AMF Communities (dbRDA1 vs dbRDA2) ----
 # ==============================================================================
 
 # Load phyloseq object
@@ -167,8 +167,8 @@ amf_1 <- ggplot() +
   xlab(x_lab) +
   ylab(y_lab) + 
   theme_bw() +
-  geom_hline(yintercept = 0, linewidth = 1, alpha = 0.5) +
-  geom_vline(xintercept = 0, linewidth = 1, alpha = 0.5) +
+  # geom_hline(yintercept = 0, linewidth = 1, alpha = 0.5) +
+  # geom_vline(xintercept = 0, linewidth = 1, alpha = 0.5) +
   scale_color_manual(values = c("Grass" = '#1b9e77', "Maize" = '#d95f02', "Miscanthus" = '#7570b3'),
                      breaks = c("Maize", "Miscanthus", "Grass"),
                      labels = c("Maize", "Miscanthus", "Turfgrass"),
@@ -184,7 +184,7 @@ amf_1 <- ggplot() +
                      breaks = c("Northwest", "Central", "Southeast"))
 
 # ==============================================================================
-# Combine panels into final figure
+# Combine panels into final figure ----
 # ==============================================================================
 
 p <- plot_grid(p2 + theme(legend.position = "none"),
