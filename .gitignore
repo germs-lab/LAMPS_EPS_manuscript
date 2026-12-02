@@ -1,1 +1,11 @@
+# Created by running the scripts
+output/
+
+# R session files
+.Rhistory
+.RData
+.Rproj.user/
+
+# OS / editor
 .DS_Store
+.vscode/

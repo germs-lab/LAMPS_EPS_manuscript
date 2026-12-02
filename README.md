@@ -2,17 +2,29 @@
 
 R scripts and associated data to generate figures, tables, and network analyses for the paper "Could microbes be the architects of improved soil structure under *Miscanthus* × *giganteus*?" submitted to *Microbiology Spectrum*.
 
-This project spun out of an investigation of soil physical/chemical properties, including extracellular polymeric subtances (EPS), and the bacterial/AMF communities at the LAMPS experimental sites, hence the 'LAMPS_EPS' abbreviation.
+This project spun out of an investigation of soil physical/chemical properties, including extracellular polymeric substances (EPS), and the bacterial/AMF communities at the LAMPS experimental sites, hence the 'LAMPS_EPS' abbreviation.
 
 ## Repository structure
 
-- `data/` — preprocessed R objects and metadata (RDS / RDA / CSV)  
+- `data/` — preprocessed R objects and metadata (RDS / RDA / CSV)
+  - `LAMPS_EPS_16S.rds`, `LAMPS_EPS_AMF.rds` — phyloseq objects for bacteria (16S) and AMF from the LAMPS sites
+  - `LAMPS_EPS_metadata.csv` — sample metadata and soil measurements
+  - `WSA_correlated_3_sites.csv`, `WSA_correlated_AMF.csv` — ASVs correlated with soil aggregation
+  - `SUPP_correlation.csv` — correlation coefficients of those ASVs (16S and AMF), used in `TABLES.R`
+  - `ef_16S_physeq.rda`, `ef_AMF_physeq.rda`, `lamps_2018_16S_physeq.rda` — comparison datasets (Energy Farm, LAMPS 2018)
 - `scripts/` — analysis and figure-generation scripts (R)
-  - `FIG_1.R`, `FIG_2.R`, `FIG_3.R`, `FIG_4.R`, `FIG_5.R` — figure scripts
+  - `FIG_1.R` — dbRDA of bacterial and AMF communities against soil variables
+  - `FIG_2.R`, `FIG_3.R` — log2 fold change and phylogeny of aggregate-correlated bacterial and AMF ASVs
+  - `FIG_4.R` — relative abundance of aggregate-correlated ASVs by site and treatment
+  - `FIG_5.R` — co-occurrence networks (bacteria–AMF, bacteria–bacteria, AMF–AMF)
   - `SUPP_FIGS.R` — supplementary figures
-  - `TABLES.R` — table scripts
+  - `TABLES.R` — manuscript tables
   - `helper_functions.R` — shared functions
-- `output/` — will be created by running scripts, to generate figures, tables, and files from network analyses
+- `output/` — created when the scripts run: network files and tables (not tracked in git)
+
+## Running the analysis
+
+Open R in the repository root (paths are resolved with `here`). Each figure script can be run on its own and draws its figure. Run `FIG_5.R` before `TABLES.R`: the network table reads `output/combined_node_data.csv`, which `FIG_5.R` writes.
 
 ## Setup and Requirements
  
@@ -22,8 +34,8 @@ This project uses R (tested on version 4.6.0). To set up dependencies:
 
 1. Clone the repo
 ```bash
-   git clone https://github.com/yourusername/yourrepo.git
-   cd yourrepo
+   git clone https://github.com/germs-lab/LAMPS_EPS_manuscript.git
+   cd LAMPS_EPS_manuscript
 ```
 
 2. Open R in the project directory and restore the environment

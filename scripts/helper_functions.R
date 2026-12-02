@@ -230,7 +230,7 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
                               show_stats = FALSE) {
   
   # Set output directory
-  out_dir <- here("output/", network_type, "/", site)
+  out_dir <- here("output", network_type, site)
   out_path <- paste0(out_dir, "/")
   
   if (!dir.exists(out_dir)) {

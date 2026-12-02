@@ -77,8 +77,8 @@ load_edge_attributes <- function(site, treatment, network_type) {
                         ifelse(network_type == "Bacteria-Bacteria", "_Bacteria_Bacteria",
                                "_AMF_AMF"))
   
-  file_path <- paste0("output/", network_type, "/", site, "/",
-                      treatment, "_gephi_edge_attribute", file_suffix, ".csv")
+  file_path <- here("output", network_type, site, paste0(
+                      treatment, "_gephi_edge_attribute", file_suffix, ".csv"))
   
   if (file.exists(file_path)) {
     data <- read_csv(file_path, show_col_types = FALSE)
@@ -147,8 +147,8 @@ load_node_attributes <- function(site, treatment, network_type) {
                         ifelse(network_type == "Bacteria-Bacteria", "_Bacteria_Bacteria",
                                "_AMF_AMF"))
   
-  file_path <- paste0("output/", network_type, "/", site, "/",
-                      treatment, "_gephi_node_attribute", file_suffix, ".csv")
+  file_path <- here("output", network_type, site, paste0(
+                      treatment, "_gephi_node_attribute", file_suffix, ".csv"))
   
   if (file.exists(file_path)) {
     data <- read_csv(file_path, show_col_types = FALSE)
@@ -177,8 +177,8 @@ for (net_type in network_types) {
 combined_node_data <- bind_rows(all_node_data)
 
 # Add WSA-correlated ASV information
-corr_asvs_16S <- read_csv("data/WSA_correlated_3_sites.csv", show_col_types = FALSE)
-corr_asvs_AMF <- read_csv("data/WSA_correlated_AMF.csv", show_col_types = FALSE)
+corr_asvs_16S <- read_csv(here("data", "WSA_correlated_3_sites.csv"), show_col_types = FALSE)
+corr_asvs_AMF <- read_csv(here("data", "WSA_correlated_AMF.csv"), show_col_types = FALSE)
 corr_asvs_all <- c(corr_asvs_16S$OTU, corr_asvs_AMF$OTU)
 
 combined_node_data <- combined_node_data %>%
