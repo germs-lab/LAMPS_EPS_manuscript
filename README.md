@@ -16,7 +16,7 @@ This project spun out of an investigation of soil physical/chemical properties, 
   - `FIG_1.R` — dbRDA of bacterial and AMF communities against soil variables
   - `FIG_2.R`, `FIG_3.R` — log2 fold change and phylogeny of aggregate-correlated bacterial and AMF ASVs
   - `FIG_4.R` — relative abundance of aggregate-correlated ASVs by site and treatment
-  - `FIG_5.R` — co-occurrence networks (bacteria–AMF, bacteria–bacteria, AMF–AMF)
+  - `FIG_5.R` — co-occurrence networks (bacteria–AMF, bacteria–bacteria, AMF–AMF): builds the networks, draws them in R (igraph and ggplot2, with a ForceAtlas2 layout written in base R), and saves the figure to `output/FIG_5.pdf`
   - `SUPP_FIGS.R` — supplementary figures
   - `TABLES.R` — manuscript tables
   - `helper_functions.R` — shared functions
@@ -24,7 +24,7 @@ This project spun out of an investigation of soil physical/chemical properties, 
 
 ## Running the analysis
 
-Open R in the repository root (paths are resolved with `here`). Each figure script can be run on its own and draws its figure. Run `FIG_5.R` before `TABLES.R`: the network table reads `output/combined_node_data.csv`, which `FIG_5.R` writes.
+Open R in the repository root (paths are resolved with `here`). Each figure script can be run on its own and draws its figure. No software outside R is needed: the network drawings in Figure 5 are made in R, with a fixed random seed so they come out the same on every run. Run `FIG_5.R` before `TABLES.R`: the network table reads `output/combined_node_data.csv`, which `FIG_5.R` writes.
 
 ## Setup and Requirements
  

@@ -225,6 +225,14 @@ cyto_gephi_output <- function(graph_with_all_attributes, out_path, treatment, ne
 # Network Construction Function
 # ==============================================================================
 
+# Keep the samples from one site and treatment. site = "AllSites" pools the
+# three sites (used for the AMF-AMF networks drawn in Figure 5c).
+subset_site_treatment <- function(physeq, site, treatment) {
+  sd <- data.frame(sample_data(physeq))
+  keep <- sd$Treatment == treatment & (site == "AllSites" | sd$Site == site)
+  prune_samples(keep, physeq)
+}
+
 construct_network <- function(site, treatment, network_type = "Bacteria-AMF", 
                               min_occurrence = 2, correlation_cutoff = 0.757,
                               show_stats = FALSE) {
@@ -241,7 +249,7 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
   if (network_type == "Bacteria-AMF") {
     # Load both 16S and AMF data
     ps_16S <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
-    ps_16S <- subset_samples(ps_16S, Site == site & Treatment == treatment)
+    ps_16S <- subset_site_treatment(ps_16S, site, treatment)
     otu_16S <- t(data.frame(otu_table(ps_16S)))
     rownames(otu_16S) <- paste0(rownames(otu_16S), "_16S")
     
@@ -251,7 +259,7 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
     }
     
     ps_AMF <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
-    ps_AMF <- subset_samples(ps_AMF, Site == site & Treatment == treatment)
+    ps_AMF <- subset_site_treatment(ps_AMF, site, treatment)
     otu_AMF <- t(data.frame(otu_table(ps_AMF)))
     rownames(otu_AMF) <- paste0(rownames(otu_AMF), "_AMF")
     
@@ -260,14 +268,14 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
   } else if (network_type == "Bacteria-Bacteria") {
     # Load only 16S data
     ps_16S <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
-    ps_16S <- subset_samples(ps_16S, Site == site & Treatment == treatment)
+    ps_16S <- subset_site_treatment(ps_16S, site, treatment)
     otu_combined <- t(data.frame(otu_table(ps_16S)))
     rownames(otu_combined) <- paste0(rownames(otu_combined), "_16S")
     
   } else if (network_type == "AMF-AMF") {
     # Load only AMF data
     ps_AMF <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
-    ps_AMF <- subset_samples(ps_AMF, Site == site & Treatment == treatment)
+    ps_AMF <- subset_site_treatment(ps_AMF, site, treatment)
     otu_combined <- t(data.frame(otu_table(ps_AMF)))
     rownames(otu_combined) <- paste0(rownames(otu_combined), "_AMF")
   }
@@ -615,4 +623,218 @@ plot_treatment_barplot <- function(data) {
   }
   
   plot
+}
+
+# ==============================================================================
+# Network Plotting Functions (FIG_5a-c)
+# ==============================================================================
+# These draw the co-occurrence networks with igraph and ggplot2, in place of
+# the Gephi drawings used earlier. They read the node and edge tables that
+# construct_network() writes to output/.
+
+# Node fill colours (the colours used in the Gephi version of the figure)
+network_node_colours <- c(
+  "bacteria_corr" = "#018571",  # aggregate-correlated bacterial ASV
+  "amf_corr"      = "#A6611A",  # aggregate-correlated AMF ASV
+  "amf_other"     = "#DFC27D"   # other AMF ASV
+)
+
+# Darker shade of a colour, used for node outlines
+darken_colour <- function(colour, factor = 0.7) {
+  rgb_vals <- grDevices::col2rgb(colour) * factor
+  grDevices::rgb(rgb_vals[1, ], rgb_vals[2, ], rgb_vals[3, ], maxColorValue = 255)
+}
+
+# Read the node and edge tables of one network written by construct_network().
+# Node IDs get the site appended so that networks from different sites stay
+# separate when they are drawn together.
+read_network_tables <- function(site, treatment, network_type) {
+  file_suffix <- gsub("-", "_", network_type)
+  dir_path <- here("output", network_type, site)
+  node_file <- file.path(dir_path, paste0(treatment, "_gephi_node_attribute_", file_suffix, ".csv"))
+  edge_file <- file.path(dir_path, paste0(treatment, "_gephi_edge_attribute_", file_suffix, ".csv"))
+  
+  if (!file.exists(node_file) || !file.exists(edge_file)) {
+    return(NULL)
+  }
+  
+  nodes <- read_csv(node_file, show_col_types = FALSE) %>%
+    select(ASV_id = Id)
+  edges <- read_csv(edge_file, show_col_types = FALSE) %>%
+    select(Source, Target, link_sign)
+  
+  list(nodes = nodes %>% mutate(Site = site),
+       edges = edges %>% mutate(Site = site))
+}
+
+# Build the network drawn in one panel of Figure 5a-c: the networks from all
+# sites for one treatment, with nodes filtered and coloured as follows.
+#   Bacteria-Bacteria: aggregate-correlated bacterial ASVs only.
+#   Bacteria-AMF:      ASVs with at least one link that involves an
+#                      aggregate-correlated ASV, leaving out bacterial ASVs
+#                      that are not themselves aggregate-correlated.
+#   AMF-AMF:           all ASVs.
+# In every network, aggregate-correlated AMF ASVs are brown and all other AMF
+# ASVs are tan.
+# corr_ids: aggregate-correlated ASVs with the amplicon appended
+#           (e.g. "ASV63_16S", "ASV6_AMF").
+build_network_panel_data <- function(treatment, network_type, sites, corr_ids) {
+  tables <- lapply(sites, read_network_tables,
+                   treatment = treatment, network_type = network_type)
+  tables <- tables[!vapply(tables, is.null, logical(1))]
+  if (length(tables) == 0) {
+    stop("No network files found for ", treatment, " ", network_type,
+         ". Run construct_network() first.")
+  }
+  
+  nodes <- bind_rows(lapply(tables, function(tb) {
+    # ASVs in a link with an aggregate-correlated ASV, at this site
+    agg_edges <- tb$edges %>% filter(Source %in% corr_ids | Target %in% corr_ids)
+    tb$nodes %>%
+      mutate(on_agg_link = ASV_id %in% c(agg_edges$Source, agg_edges$Target))
+  })) %>%
+    mutate(
+      name = paste(ASV_id, Site, sep = "_"),
+      amplicon = sub(".*_", "", ASV_id),
+      is_corr = ASV_id %in% corr_ids
+    )
+  
+  edges <- bind_rows(lapply(tables, `[[`, "edges")) %>%
+    mutate(from = paste(Source, Site, sep = "_"),
+           to = paste(Target, Site, sep = "_"))
+  
+  if (network_type == "Bacteria-Bacteria") {
+    nodes <- nodes %>%
+      filter(is_corr) %>%
+      mutate(group = "bacteria_corr")
+  } else if (network_type == "Bacteria-AMF") {
+    nodes <- nodes %>%
+      filter(on_agg_link, !(amplicon == "16S" & !is_corr)) %>%
+      mutate(group = case_when(amplicon == "16S" ~ "bacteria_corr",
+                               is_corr ~ "amf_corr",
+                               TRUE ~ "amf_other"))
+  } else if (network_type == "AMF-AMF") {
+    nodes <- nodes %>%
+      mutate(group = ifelse(is_corr, "amf_corr", "amf_other"))
+  }
+  
+  edges <- edges %>%
+    filter(from %in% nodes$name, to %in% nodes$name) %>%
+    select(from, to, link_sign)
+  
+  igraph::graph_from_data_frame(edges, directed = FALSE,
+                        vertices = nodes %>% select(name, group))
+}
+
+# ForceAtlas2 layout (Jacomy et al. 2014, PLoS ONE 9:e98679), written in base R
+# so the drawings need no software outside R. It uses the settings of the
+# Gephi drawings this replaces: scaling 2, strong gravity 1, and "prevent
+# overlap" (adjustSizes), with nodes of radius node_radius. Nodes repel each
+# other in proportion to (degree + 1), linked nodes attract, and gravity pulls
+# every node toward the centre, so separate components (e.g. one per site)
+# pack into one round cluster. Movement per step is capped by a temperature
+# that falls linearly to zero. Returns an n x 2 matrix of coordinates.
+# Sum the rows of a two-column matrix by node index (helper for the layout)
+sum_by_node <- function(values, node, n) {
+  out <- matrix(0, n, 2)
+  sums <- rowsum(values, node)
+  out[as.integer(rownames(sums)), ] <- sums
+  out
+}
+
+layout_forceatlas2 <- function(graph, iterations = 1500, scaling = 2,
+                               gravity = 1, node_radius = 1, seed = 1) {
+  n <- igraph::vcount(graph)
+  set.seed(seed)
+  pos <- matrix(runif(2 * n, -1, 1) * 2 * sqrt(n), ncol = 2)
+  if (n < 2) return(pos * 0)
+  
+  mass <- igraph::degree(graph) + 1
+  mass_prod <- outer(mass, mass)
+  el <- igraph::as_edgelist(graph, names = FALSE)
+  min_dist <- 2 * node_radius
+  temp <- seq(2 * sqrt(n), 0, length.out = iterations)
+  
+  for (it in seq_len(iterations)) {
+    # Repulsion between all pairs, much stronger when nodes overlap
+    dx <- outer(pos[, 1], pos[, 1], "-")
+    dy <- outer(pos[, 2], pos[, 2], "-")
+    d <- sqrt(dx^2 + dy^2)
+    diag(d) <- Inf
+    d[d < 1e-9] <- 1e-9
+    gap <- d - min_dist
+    f_rep <- ifelse(gap > 0, scaling * mass_prod / gap, 100 * scaling * mass_prod)
+    diag(f_rep) <- 0
+    force <- cbind(rowSums(f_rep * dx / d), rowSums(f_rep * dy / d))
+    
+    # Attraction along edges, proportional to the gap between the two nodes
+    if (nrow(el) > 0) {
+      ex <- pos[el[, 2], 1] - pos[el[, 1], 1]
+      ey <- pos[el[, 2], 2] - pos[el[, 1], 2]
+      ed <- pmax(sqrt(ex^2 + ey^2), 1e-9)
+      f_att <- pmax(ed - min_dist, 0) / ed
+      att <- cbind(ex * f_att, ey * f_att)
+      force <- force + sum_by_node(att, el[, 1], n) - sum_by_node(att, el[, 2], n)
+    }
+    
+    # Strong gravity: proportional to distance from the centre
+    force <- force - gravity * mass * pos
+    
+    # Move, capping each node's step at the current temperature
+    len <- sqrt(rowSums(force^2))
+    step <- pmin(1, temp[it] / pmax(len, 1e-9))
+    pos <- pos + force * step
+  }
+  pos
+}
+
+# Lay out a network with layout_forceatlas2() and return node and edge tables
+# for plotting. Coordinates are in units of the node radius, so networks with
+# more nodes are drawn larger, as in Gephi.
+layout_network <- function(graph, seed = 1) {
+  xy <- layout_forceatlas2(graph, seed = seed)
+  xy <- sweep(xy, 2, colMeans(xy))
+  
+  nodes <- tibble(name = igraph::V(graph)$name, group = igraph::V(graph)$group,
+                  x = xy[, 1], y = xy[, 2])
+  ends <- igraph::ends(graph, igraph::E(graph), names = FALSE)
+  edges <- tibble(x = xy[ends[, 1], 1], y = xy[ends[, 1], 2],
+                  xend = xy[ends[, 2], 1], yend = xy[ends[, 2], 2])
+  list(nodes = nodes, edges = edges)
+}
+
+# Draw one laid-out network. lim is the half-width of the plotting area, so
+# networks drawn with the same lim share a scale.
+plot_network_panel <- function(net, lim, node_size = 2.6, edge_width = 0.15,
+                               edge_alpha = 0.6) {
+  # Draw the less common colours on top
+  node_order <- names(sort(table(net$nodes$group), decreasing = TRUE))
+  nodes <- net$nodes %>% arrange(match(group, node_order))
+  
+  ggplot() +
+    geom_segment(data = net$edges,
+                 aes(x = x, y = y, xend = xend, yend = yend),
+                 colour = "black", linewidth = edge_width, alpha = edge_alpha) +
+    geom_point(data = nodes,
+               aes(x = x, y = y, fill = group, colour = group),
+               shape = 21, size = node_size, stroke = 0.3) +
+    scale_fill_manual(values = network_node_colours) +
+    scale_colour_manual(values = darken_colour(network_node_colours) %>%
+                          setNames(names(network_node_colours))) +
+    coord_fixed(xlim = c(-lim, lim), ylim = c(-lim, lim), expand = FALSE) +
+    theme_void() +
+    theme(legend.position = "none")
+}
+
+# Draw the three treatment networks (Maize, Miscanthus, Grass) of one network
+# type on a shared scale. Returns a list of three ggplots.
+plot_network_row <- function(network_type, sites, corr_ids,
+                             treatments = c("Maize", "Miscanthus", "Grass"),
+                             seed = 1, ...) {
+  nets <- lapply(treatments, function(trt) {
+    graph <- build_network_panel_data(trt, network_type, sites, corr_ids)
+    layout_network(graph, seed = seed)
+  })
+  lim <- max(sapply(nets, function(n) max(abs(c(n$nodes$x, n$nodes$y))))) + 1.5
+  lapply(nets, plot_network_panel, lim = lim, ...)
 }

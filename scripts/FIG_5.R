@@ -62,14 +62,29 @@ for (net_type in network_types) {
   }
 }
 
+# AMF-AMF networks with the three sites pooled, one per treatment. These are
+# the AMF-AMF networks drawn in Figure 5c (written to output/AMF-AMF/AllSites/).
+for (treatment in treatments) {
+  construct_network(
+    site = "AllSites",
+    treatment = treatment,
+    network_type = "AMF-AMF",
+    min_occurrence = 2,
+    correlation_cutoff = 0.4
+  )
+}
+
 # ==============================================================================
 # Combine Edge Files
 # ==============================================================================
 
-# Load WSA-correlated ASVs
+# Load WSA-correlated ASVs. Bacterial (16S) and AMF ASVs are numbered
+# separately (both have an "ASV6", for example), so IDs are compared with the
+# amplicon appended, as in the network files ("ASV6_16S", "ASV6_AMF").
 corr_asvs_16S <- read_csv(here("data", "WSA_correlated_3_sites.csv"), show_col_types = FALSE)
 corr_asvs_AMF <- read_csv(here("data", "WSA_correlated_AMF.csv"), show_col_types = FALSE)
-corr_asvs_all <- c(corr_asvs_16S$OTU, corr_asvs_AMF$OTU)
+corr_ids <- c(paste0(corr_asvs_16S$OTU, "_16S"),
+              paste0(unique(corr_asvs_AMF$OTU), "_AMF"))
 
 # Function to load edge attributes
 load_edge_attributes <- function(site, treatment, network_type) {
@@ -122,15 +137,9 @@ combined_bac_amf <- bind_rows(all_bac_amf_edges)
 combined_amf_amf <- bind_rows(all_amf_amf_edges)
 
 # Add category column indicating if edge involves WSA-correlated ASVs
-# Extract ASV IDs from Source and Target (remove amplicon suffix)
 mark_aggregate_correlated <- function(edge_df) {
   edge_df %>%
-    mutate(
-      Source_ASV = str_extract(Source, "^[^_]+"),
-      Target_ASV = str_extract(Target, "^[^_]+"),
-      category = ifelse(Source_ASV %in% corr_asvs_all | Target_ASV %in% corr_asvs_all, "Y", "N")
-    ) %>%
-    select(-Source_ASV, -Target_ASV)
+    mutate(category = ifelse(Source %in% corr_ids | Target %in% corr_ids, "Y", "N"))
 }
 
 combined_bac_bac <- mark_aggregate_correlated(combined_bac_bac)
@@ -177,15 +186,11 @@ for (net_type in network_types) {
 combined_node_data <- bind_rows(all_node_data)
 
 # Add WSA-correlated ASV information
-corr_asvs_16S <- read_csv(here("data", "WSA_correlated_3_sites.csv"), show_col_types = FALSE)
-corr_asvs_AMF <- read_csv(here("data", "WSA_correlated_AMF.csv"), show_col_types = FALSE)
-corr_asvs_all <- c(corr_asvs_16S$OTU, corr_asvs_AMF$OTU)
-
 combined_node_data <- combined_node_data %>%
   mutate(
     ASV = str_extract(Id, "^[^_]+"),
     amplicon = sub(".*(.{3})$", "\\1", Id),
-    WSA_correlated = ifelse(ASV %in% corr_asvs_all, "Yes", "No")
+    WSA_correlated = ifelse(Id %in% corr_ids, "Yes", "No")
   )
 
 # Set factor levels
@@ -238,7 +243,96 @@ b1 <- plot_treatment_barplot(bac_bac_links)
 b2 <- plot_treatment_barplot(bac_amf_links)
 b3 <- plot_treatment_barplot(amf_amf_links)
 
-fig5 <- plot_grid(b1, b2, b3, ncol = 1, align = "v")
+# ==============================================================================
+# Generate Figure 5a-c: Network Drawings ----
+# ==============================================================================
+# Each panel shows the networks from all three sites for one treatment.
+#   a) Bacteria-Bacteria: aggregate-correlated bacterial ASVs (teal).
+#   b) Bacteria-AMF: ASVs linked to an aggregate-correlated ASV, leaving out
+#      bacteria that are not aggregate-correlated themselves. Teal =
+#      aggregate-correlated bacteria, brown = aggregate-correlated AMF,
+#      tan = other AMF.
+#   c) AMF-AMF (sites pooled): all AMF ASVs. Brown = aggregate-correlated
+#      AMF, tan = other AMF.
+# Layouts use a fixed random seed, so the drawings are the same on every run.
+
+net_bac_bac <- plot_network_row("Bacteria-Bacteria", sites, corr_ids)
+net_bac_amf <- plot_network_row("Bacteria-AMF", sites, corr_ids)
+net_amf_amf <- plot_network_row("AMF-AMF", "AllSites", corr_ids)
+
+# ==============================================================================
+# Assemble Figure 5 ----
+# ==============================================================================
+# Left: a grid of networks (rows = network type, columns = treatment).
+# Right: barplots of network links per sample (d-f).
+
+assemble_fig5 <- function(network_rows, bar_plots,
+                          row_labels = c("Bacteria-\nBacteria", "Bacteria-\nAMF", "AMF-\nAMF"),
+                          col_labels = c("Maize", "Miscanthus", "Turfgrass")) {
+  # Grid positions, as fractions of the figure width and height
+  x_left <- 0.034                    # left edge of the grid
+  x_label <- 0.112                   # right edge of the row-label column
+  x_right <- 0.724                   # right edge of the grid
+  col_w <- (x_right - x_label) / 3   # width of one treatment column
+  header <- c(0.922, 0.977)          # bottom and top of the header row
+  rows <- list(c(0.640, 0.922), c(0.330, 0.612), c(0.021, 0.302))
+  bar_x <- c(0.753, 0.989)
+
+  p <- ggdraw()
+
+  # Header row
+  p <- p +
+    annotate("rect", xmin = x_left, xmax = x_right, ymin = header[1], ymax = header[2],
+             fill = NA, colour = "black", linewidth = 0.6) +
+    annotate("segment", x = x_label + col_w * (0:2), xend = x_label + col_w * (0:2),
+             y = header[1], yend = header[2], linewidth = 0.6)
+  for (j in seq_along(col_labels)) {
+    p <- p + draw_label(col_labels[j], x = x_label + col_w * (j - 0.5), y = mean(header),
+                        fontface = "bold", size = 16)
+  }
+
+  for (i in seq_along(rows)) {
+    y <- rows[[i]]
+    h <- diff(y)
+    top <- if (i == 1) header[1] else y[2]
+
+    # Box around the row, with a line after the row label
+    p <- p +
+      annotate("rect", xmin = x_left, xmax = x_right, ymin = y[1], ymax = top,
+               fill = NA, colour = "black", linewidth = 0.6) +
+      annotate("segment", x = x_label, xend = x_label, y = y[1], yend = top,
+               linewidth = 0.6) +
+      draw_label(row_labels[i], x = (x_left + x_label) / 2, y = mean(y),
+                 fontface = "bold", size = 13, lineheight = 0.9) +
+      draw_label(paste0(letters[i], ")"), x = 0.004, y = y[2] - 0.03,
+                 hjust = 0, fontface = "bold", size = 16)
+
+    # Networks
+    for (j in seq_along(network_rows[[i]])) {
+      p <- p + draw_plot(network_rows[[i]][[j]],
+                         x = x_label + col_w * (j - 1), y = y[1] + 0.03 * h,
+                         width = col_w, height = 0.94 * h)
+    }
+
+    # Barplot, with a box around it
+    bar <- bar_plots[[i]] +
+      theme(plot.background = element_rect(colour = "black", linewidth = 0.8),
+            plot.margin = margin(8, 8, 4, 4))
+    p <- p +
+      draw_plot(bar, x = bar_x[1], y = y[1], width = diff(bar_x), height = h) +
+      draw_label(paste0(letters[i + 3], ")"), x = 0.731, y = y[2] - 0.03,
+                 hjust = 0, fontface = "bold", size = 16)
+  }
+  p
+}
+
+fig5 <- assemble_fig5(
+  network_rows = list(net_bac_bac, net_bac_amf, net_amf_amf),
+  bar_plots = list(b1, b2, b3)
+)
 
 # Display figure 5
 print(fig5)
+
+# Save figure 5 (output/ is created by construct_network())
+ggsave(here("output", "FIG_5.pdf"), fig5, width = 15, height = 8.1)
