@@ -78,41 +78,12 @@ for (i in seq_along(sites)) {
 print(wsa_plot)
 
 # =============================================================================
-# FIG S3: Venn Diagrams of ASVs by Treatment ----
+# FIG S3: Relative Abundance Plots ----
 # =============================================================================
-
-# Function to create ASV lists for Venn diagram
-get_asv_lists <- function(ps) {
-  ps %>%
-    otu_table() %>%
-    as.data.frame() %>%
-    {if(taxa_are_rows(ps)) t(.) else .} %>%
-    as.data.frame() %>%
-    mutate(sample = rownames(.)) %>%
-    pivot_longer(-sample, names_to = "ASV", values_to = "abundance") %>%
-    filter(abundance > 0) %>%
-    left_join(data.frame(sample_data(ps)) %>% mutate(sample = rownames(.)), by = "sample") %>%
-    group_by(Treatment) %>%
-    summarise(ASVs = list(unique(ASV))) %>%
-    mutate(Treatment = str_replace(Treatment, "Grass", "Turfgrass")) %>%
-    deframe()
-}
 
 # Load data
 ps_16S <- readRDS(here("data", "LAMPS_EPS_16S.rds"))
 ps_AMF <- readRDS(here("data", "LAMPS_EPS_AMF.rds"))
-
-# Create Venn diagrams
-venn_colors <- c("#1b9e77", "#d95f02", "#7570b3")
-venn_16S <- ggvenn(get_asv_lists(ps_16S), show_percentage = FALSE, fill_color = venn_colors)
-venn_amf <- ggvenn(get_asv_lists(ps_AMF), show_percentage = FALSE, fill_color = venn_colors)
-
-# Combine and display
-plot_grid(venn_16S, venn_amf, labels = c("a)", "b)"))
-
-# =============================================================================
-# FIG S4: Relative Abundance Plots ----
-# =============================================================================
 
 # Treatment label mapping
 trt_names <- c("Maize" = "Maize", "Miscanthus" = "Miscanthus", "Grass" = "Turfgrass")
@@ -294,6 +265,35 @@ print(combined_plot)
 
 
 # =============================================================================
+# FIG S4: Venn Diagrams of ASVs by Treatment ----
+# =============================================================================
+
+# Function to create ASV lists for Venn diagram
+get_asv_lists <- function(ps) {
+  ps %>%
+    otu_table() %>%
+    as.data.frame() %>%
+    {if(taxa_are_rows(ps)) t(.) else .} %>%
+    as.data.frame() %>%
+    mutate(sample = rownames(.)) %>%
+    pivot_longer(-sample, names_to = "ASV", values_to = "abundance") %>%
+    filter(abundance > 0) %>%
+    left_join(data.frame(sample_data(ps)) %>% mutate(sample = rownames(.)), by = "sample") %>%
+    group_by(Treatment) %>%
+    summarise(ASVs = list(unique(ASV))) %>%
+    mutate(Treatment = str_replace(Treatment, "Grass", "Turfgrass")) %>%
+    deframe()
+}
+
+# Create Venn diagrams
+venn_colors <- c("#1b9e77", "#d95f02", "#7570b3")
+venn_16S <- ggvenn(get_asv_lists(ps_16S), show_percentage = FALSE, fill_color = venn_colors)
+venn_amf <- ggvenn(get_asv_lists(ps_AMF), show_percentage = FALSE, fill_color = venn_colors)
+
+# Combine and display
+plot_grid(venn_16S, venn_amf, labels = c("a)", "b)"))
+
+# =============================================================================
 # FIG S5: qPCR plots ----
 # =============================================================================
 
@@ -366,7 +366,7 @@ df_all_plot <- df_all_plot %>%
   ), levels = c("Maize", "Miscanthus", "Turfgrass")))
 
 # Create plot
-figs3 <- ggplot(df_all_plot, aes(x = Treatment_label, y = copies_per_g, fill = Treatment)) +
+figs5 <- ggplot(df_all_plot, aes(x = Treatment_label, y = copies_per_g, fill = Treatment)) +
   stat_summary(fun = "mean", geom = "bar", position = "dodge") +
   stat_summary(fun.data = "mean_se", geom = "errorbar", width = 0.2) +
   facet_grid(rows = vars(gene),
@@ -391,7 +391,7 @@ for (i in seq_along(comparison_list)) {
       ifelse(pair[2] == "Grass", "Turfgrass", pair[2]))
   })
   
-  figs3 <- figs3 + 
+  figs5 <- figs5 + 
     stat_compare_means(
       data = df_all_plot %>% filter(Site == comp$Site, gene == comp$gene),
       comparisons = sig_comps_labeled,
@@ -401,4 +401,4 @@ for (i in seq_along(comparison_list)) {
     )
 }
 
-print(figs3)
+print(figs5)
