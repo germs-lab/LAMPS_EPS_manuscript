@@ -17,7 +17,7 @@ This project spun out of an investigation of soil physical/chemical properties, 
   - `FIG_2.R`, `FIG_3.R` — log2 fold change and phylogeny of aggregate-correlated bacterial and AMF ASVs
   - `FIG_4.R` — relative abundance of aggregate-correlated ASVs by site and treatment
   - `FIG_5.R` — co-occurrence networks (bacteria–AMF, bacteria–bacteria, AMF–AMF): builds the networks, draws them in R (igraph and ggplot2, with a ForceAtlas2 layout written in base R), and saves the figure to `output/FIG_5.pdf`
-  - `SUPP_FIGS.R` — supplementary figures
+  - `SUPP_FIGS.R` — supplementary Figures S2 and S3 (Figure S1, a conceptual diagram, was not made in R)
   - `TABLES.R` — manuscript tables
   - `helper_functions.R` — shared functions
 - `output/` — created when the scripts run: network files and tables (not tracked in git)
