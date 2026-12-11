@@ -431,34 +431,35 @@ construct_network <- function(site, treatment, network_type = "Bacteria-AMF",
 # Network Links Analysis and Plotting Functions (FIG_5)
 # ==============================================================================
 
-# Calculate incomplete links (at least one ASV present in sample)
-calc_incomplete_links <- function(edge_df, df_combined, soil_data, filter_agg_corr = TRUE) {
-  data <- edge_df
+# Count the network links present in each plot. A link is present in a plot if
+# both of its ASVs were detected there, and each link counts once per plot.
+# plots: one row per plot (Sample_id, Site, Treatment) used to build the
+#        networks. Plots whose network has no links of interest get a count of
+#        0; site x treatment combinations with no network are left out.
+calc_links_per_plot <- function(edge_df, df_combined, plots, soil_data,
+                                filter_agg_corr = TRUE) {
+  # Combinations with a network, taken before filtering for aggregate-correlated
+  # links so that networks without any still contribute zeros
+  networks <- edge_df %>% distinct(Site, Treatment)
+  
+  links <- edge_df
   if (filter_agg_corr) {
-    data <- data %>% filter(category == "Y")
+    links <- links %>% filter(category == "Y")
   }
   
-  data %>%
-    left_join(df_combined %>% select(ASV, Sample_id, Site, Treatment),
-              by = c("Source" = "ASV", "Site", "Treatment"),
-              relationship = "many-to-many") %>%
-    dplyr::rename(Sample_Source = Sample_id) %>%
-    left_join(df_combined %>% select(ASV, Sample_id, Site, Treatment),
-              by = c("Target" = "ASV", "Site", "Treatment"),
-              relationship = "many-to-many") %>%
-    dplyr::rename(Sample_Target = Sample_id) %>%
-    mutate(
-      matched_sample = coalesce(Sample_Source, Sample_Target),
-      link_type = case_when(
-        !is.na(Sample_Source) & !is.na(Sample_Target) ~ "complete",
-        !is.na(Sample_Source) | !is.na(Sample_Target) ~ "incomplete",
-        TRUE ~ "absent"
-      )
-    ) %>%
-    filter(!is.na(matched_sample)) %>%
-    group_by(matched_sample, Site, Treatment, link_type) %>%
-    summarise(n_links = n(), .groups = "drop") %>%
-    rename(Sample_id = matched_sample) %>%
+  presence <- df_combined %>% distinct(ASV, Sample_id, Site, Treatment)
+  
+  counts <- links %>%
+    distinct(Site, Treatment, Source, Target) %>%
+    inner_join(presence, by = c("Source" = "ASV", "Site", "Treatment"),
+               relationship = "many-to-many") %>%
+    inner_join(presence, by = c("Target" = "ASV", "Site", "Treatment", "Sample_id")) %>%
+    count(Sample_id, name = "n_links")
+  
+  plots %>%
+    semi_join(networks, by = c("Site", "Treatment")) %>%
+    left_join(counts, by = "Sample_id") %>%
+    mutate(n_links = replace_na(n_links, 0L)) %>%
     left_join(soil_data, by = "Sample_id")
 }
 

@@ -230,10 +230,20 @@ df_AMF_nz <- df_AMF %>%
 df_combined <- bind_rows(df_16S_nz, df_AMF_nz) %>%
   select(Site, Treatment, Sample_id, OTU, amplicon, ASV, WSA)
 
-# Calculate for aggregate-correlated edges
-bac_bac_links <- calc_incomplete_links(combined_bac_bac, df_combined, soil_data)
-bac_amf_links <- calc_incomplete_links(combined_bac_amf, df_combined, soil_data)
-amf_amf_links <- calc_incomplete_links(combined_amf_amf, df_combined, soil_data)
+# Plots used to build the networks. Networks that include AMF use the plots with
+# AMF data (one Northwest Miscanthus plot, A43M4, has none).
+get_plots <- function(physeq) {
+  data.frame(sample_data(physeq)) %>%
+    select(Sample_id, Site, Treatment) %>%
+    remove_rownames()
+}
+plots_16S <- get_plots(ps_16S)
+plots_AMF <- get_plots(ps_AMF)
+
+# Count aggregate-correlated links in each plot
+bac_bac_links <- calc_links_per_plot(combined_bac_bac, df_combined, plots_16S, soil_data)
+bac_amf_links <- calc_links_per_plot(combined_bac_amf, df_combined, plots_AMF, soil_data)
+amf_amf_links <- calc_links_per_plot(combined_amf_amf, df_combined, plots_AMF, soil_data)
 
 # ==============================================================================
 # Generate Figure 5d-f: Barplots of Network Links by Treatment ----
