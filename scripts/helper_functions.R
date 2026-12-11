@@ -607,7 +607,7 @@ plot_treatment_barplot <- function(data) {
                                  "Maize" = "#d95f02",
                                  "Miscanthus" = "#7570b3")) +
     labs(x = "Treatment",
-         y = "Network Links") +
+         y = "Network Links to\nAggregate-Correlated ASVs") +
     theme_bw() +
     theme(legend.position = "none",
           axis.title.x = element_blank()) +
