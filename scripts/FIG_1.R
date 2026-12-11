@@ -195,4 +195,4 @@ p <- plot_grid(p2 + theme(legend.position = "none"),
                align = 'h')
 
 # Display figure
-print(p)
+if (interactive()) print(p)

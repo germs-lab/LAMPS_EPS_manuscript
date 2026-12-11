@@ -117,7 +117,7 @@ bac_lfc <- lfc_all_plot %>%
       axis.text.y = element_text(size = 9))
 
 # Show plot
-print(bac_lfc)
+if (interactive()) print(bac_lfc)
 
 # ==============================================================================
 # Panel B: Bacterial ASVs - Presence/Absence Heatmaps Across Sites ----
@@ -439,4 +439,4 @@ fig2 <- plot_grid(
   ncol = 1
 )
 
-print(fig2)
+if (interactive()) print(fig2)

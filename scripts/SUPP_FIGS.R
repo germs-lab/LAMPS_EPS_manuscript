@@ -75,7 +75,7 @@ for (i in seq_along(sites)) {
   }
 }
 
-print(wsa_plot)
+if (interactive()) print(wsa_plot)
 
 # =============================================================================
 # FIG S3: Relative Abundance Plots ----
@@ -261,7 +261,7 @@ amf_gen_trt <- ggplot(amf_data_trt, aes(x = 1, y = Relative_Abundance, fill = Ge
 # Combine and save
 combined_plot <- plot_grid(bac_gen, bac_gen_trt, amf, amf_gen_trt,
                            labels = c("a)", "b)", "c)", "d)"))
-print(combined_plot)
+if (interactive()) print(combined_plot)
 
 
 # =============================================================================
@@ -291,7 +291,8 @@ venn_16S <- ggvenn(get_asv_lists(ps_16S), show_percentage = FALSE, fill_color = 
 venn_amf <- ggvenn(get_asv_lists(ps_AMF), show_percentage = FALSE, fill_color = venn_colors)
 
 # Combine and display
-plot_grid(venn_16S, venn_amf, labels = c("a)", "b)"))
+venn_plot <- plot_grid(venn_16S, venn_amf, labels = c("a)", "b)"))
+if (interactive()) print(venn_plot)
 
 # =============================================================================
 # FIG S5: qPCR plots ----
@@ -401,4 +402,4 @@ for (i in seq_along(comparison_list)) {
     )
 }
 
-print(figs5)
+if (interactive()) print(figs5)

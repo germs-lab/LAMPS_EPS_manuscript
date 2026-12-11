@@ -342,7 +342,7 @@ fig5 <- assemble_fig5(
 )
 
 # Display figure 5
-print(fig5)
+if (interactive()) print(fig5)
 
 # Save figure 5 (output/ is created by construct_network())
 ggsave(here("output", "FIG_5.pdf"), fig5, width = 15, height = 8.1)

@@ -289,4 +289,4 @@ fig4 <- plot_grid(
 )
 
 # Display figure
-print(fig4)
+if (interactive()) print(fig4)

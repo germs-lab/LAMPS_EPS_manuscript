@@ -24,7 +24,7 @@ This project spun out of an investigation of soil physical/chemical properties, 
 
 ## Running the analysis
 
-Open R in the repository root (paths are resolved with `here`). Each figure script can be run on its own and draws its figure. No software outside R is needed: the network drawings in Figure 5 are made in R, with a fixed random seed so they come out the same on every run. Run `FIG_5.R` before `TABLES.R`: the network table reads `output/combined_node_data.csv`, which `FIG_5.R` writes.
+Open R in the repository root (paths are resolved with `here`). Each figure script can be run on its own and draws its figure. No software outside R is needed: the network drawings in Figure 5 are made in R, with a fixed random seed so they come out the same on every run. Figures are drawn on screen only in an interactive session (e.g. RStudio). With `Rscript`, `FIG_5.R` still saves `output/FIG_5.pdf`; the other figure scripts run but do not save their figures. Run `FIG_5.R` before `TABLES.R`: the network table reads `output/combined_node_data.csv`, which `FIG_5.R` writes.
 
 ## Setup and Requirements
  

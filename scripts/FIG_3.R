@@ -141,7 +141,7 @@ amf_lfc <- lfc_all_plot %>%
         axis.title.x =  element_text(size = 17))
 
 # Show results
-print(amf_lfc)
+if (interactive()) print(amf_lfc)
 
 # ==============================================================================
 # Panel B: AMF - Presence/Absence Heatmaps Across Sites ----
@@ -438,4 +438,4 @@ fig3 <- plot_grid(
   rel_heights = c(1, 1)
 )
 
-print(fig3)
+if (interactive()) print(fig3)
