@@ -323,28 +323,11 @@ colors <- colors %>%
 # Panel D: Bacterial ASVs - Presence/Absence Across Studies ----
 # ==============================================================================
 
-# Create presence/absence heatmap for cross-study comparison
+# Presence/absence of each ASV in each study, with one column per treatment
+# sampled in that study. Treatment codes differ between studies, so each is
+# recoded to the labels used in panel b (Soy is only in the Energy Farm data).
 lamps_22_16S_df <- psmelt(lamps_22_16S)
-
-lamps_22_16S_pa <- lamps_22_16S_df %>%
-  filter(OTU %in% WSA_corr_16S_ASVs) %>%
-  group_by(OTU) %>%
-  summarise(PA = ifelse(any(Abundance > 0), 1, 0),
-            .groups = "drop") %>%
-  dplyr::rename(ASV = OTU) %>%
-  mutate(Study = "LAMPS 2022")
-
 ef_16S_df <- psmelt(ef_16S_physeq)
-ef_16S_pa <- ef_16S_df %>%
-  filter(crop == "MXG",
-         OTU %in% ef_corr_taxa$ASV_EF) %>%
-  group_by(OTU) %>%
-  summarise(PA = ifelse(any(Abundance > 0), 1, 0),
-            .groups = "drop") %>%
-  left_join(ef_corr_taxa, by = c("OTU" = "ASV_EF")) %>%
-  select(ASV_LAMPS_22, PA) %>%
-  dplyr::rename(ASV = ASV_LAMPS_22) %>%
-  mutate(Study = "Energy Farm")
 
 lamps_2018_16S_physeq <- transform_sample_counts(lamps_2018_16S_physeq, 
                                                  function(x) x / sum(x))
@@ -354,47 +337,86 @@ lamps_18_corr_taxa <- lamps_18_corr_taxa %>%
 lamps_2018_16S_subset <- prune_taxa(lamps_18_corr_taxa$ASV_LAMPS_18, 
                                     lamps_2018_16S_physeq)
 lamps_18_df <- psmelt(lamps_2018_16S_subset)
-lamps_18_pa <- lamps_18_df %>%
-  left_join(lamps_18_corr_taxa, by = c("OTU" = "ASV_LAMPS_18")) %>%
-  group_by(ASV_LAMPS_22) %>%
+
+lamps_22_16S_pa <- lamps_22_16S_df %>%
+  filter(OTU %in% WSA_corr_16S_ASVs) %>%
+  mutate(Treatment = recode(Treatment, "Miscanthus" = "Mxg", "Grass" = "Turf")) %>%
+  group_by(Treatment, OTU) %>%
   summarise(PA = ifelse(any(Abundance > 0), 1, 0),
             .groups = "drop") %>%
-  dplyr::rename(ASV = ASV_LAMPS_22) %>%
-  mutate(Study = "LAMPS 2018")
+  dplyr::rename(ASV = OTU)
 
-# Combine and add missing ASVs
-combined_pa <- bind_rows(lamps_22_16S_pa, ef_16S_pa, lamps_18_pa)
+ef_16S_pa <- ef_16S_df %>%
+  filter(OTU %in% ef_corr_taxa$ASV_EF) %>%
+  mutate(Treatment = recode(crop, "MXG" = "Mxg", "ZM" = "Maize", "SB" = "Soy")) %>%
+  left_join(ef_corr_taxa, by = c("OTU" = "ASV_EF")) %>%
+  group_by(Treatment, ASV_LAMPS_22) %>%
+  summarise(PA = ifelse(any(Abundance > 0), 1, 0),
+            .groups = "drop") %>%
+  dplyr::rename(ASV = ASV_LAMPS_22)
 
-all_studies <- c("LAMPS 2022", "Energy Farm", "LAMPS 2018")
-missing_rows <- expand.grid(
-  ASV = setdiff(WSA_corr_16S_ASVs, combined_pa$ASV),
-  Study = all_studies,
-  PA = 0,
-  stringsAsFactors = FALSE
-)
+lamps_18_pa <- lamps_18_df %>%
+  mutate(Treatment = recode(crop, "M" = "Mxg", "C" = "Maize")) %>%
+  left_join(lamps_18_corr_taxa, by = c("OTU" = "ASV_LAMPS_18")) %>%
+  group_by(Treatment, ASV_LAMPS_22) %>%
+  # Samples with no reads have NaN relative abundance; skip them
+  summarise(PA = ifelse(any(Abundance > 0, na.rm = TRUE), 1, 0),
+            .groups = "drop") %>%
+  dplyr::rename(ASV = ASV_LAMPS_22)
 
-combined_pa <- rbind(combined_pa, missing_rows) %>%
+# Combine the studies into one heatmap. Drawing them in a single plot keeps the
+# cells square and the space between studies small. ASVs not found in a study are
+# filled in as absent.
+study_gap <- 0.5  # Space between studies, in cell widths
+
+study_columns <- tribble(
+  ~Study, ~Treatment,
+  "L22", "Mxg",
+  "L22", "Maize",
+  "L22", "Turf",
+  "EF", "Mxg",
+  "EF", "Maize",
+  "EF", "Soy",
+  "L18", "Mxg",
+  "L18", "Maize"
+) %>%
+  mutate(Study = fct_inorder(Study),
+         x = row_number() + study_gap * (as.integer(Study) - 1))
+
+study_titles <- study_columns %>%
+  group_by(Study) %>%
+  summarise(x = mean(x))
+
+combined_pa <- bind_rows(list(L22 = lamps_22_16S_pa, EF = ef_16S_pa, L18 = lamps_18_pa), .id = "Study") %>%
+  right_join(expand_grid(study_columns, ASV = WSA_corr_16S_ASVs),
+             by = c("Study", "Treatment", "ASV")) %>%
   left_join(colors, by = c("ASV" = "label")) %>%
-  mutate(fill_color = ifelse(PA == 1, colour, "white"),
+  mutate(PA = replace_na(PA, 0),
+         fill_color = ifelse(PA == 1, colour, "white"),
          ASV = factor(ASV, levels = tip_order))
 
-# Create presence/absence heatmap
-pa_16S <- ggplot(combined_pa, aes(x = Study, y = ASV, fill = fill_color)) +
+# Create presence/absence heatmap, labeled like the panel b heatmaps
+pa_16S <- ggplot(combined_pa, aes(x = x, y = ASV, fill = fill_color)) +
   geom_tile(color = "black", linewidth = 0.5) +
   scale_fill_identity() +
-  scale_x_discrete(expand = c(0, 0),
-                   limits = c("LAMPS 2022", "Energy Farm", "LAMPS 2018"),
-                   labels = c("LAMPS 2022" = "L22", "Energy Farm" = "EF", "LAMPS 2018" = "L18")) +
+  scale_x_continuous(expand = c(0, 0),
+                     breaks = study_columns$x,
+                     labels = study_columns$Treatment,
+                     sec.axis = dup_axis(breaks = study_titles$x,
+                                         labels = study_titles$Study)) +
   scale_y_discrete(expand = c(0, 0)) +
+  coord_fixed(clip = "off") +  # Square cells
   theme_bw() +
   theme(legend.position = "none",
         axis.title = element_blank(),
         axis.text.y = element_blank(),
         axis.ticks.y = element_blank(),
-        axis.text.x = element_text(angle = 90, size = 10, vjust = 0.5),
+        axis.ticks.x.top = element_blank(),
+        axis.text.x.bottom = element_text(angle = 90, size = 10, vjust = 0.5, hjust = 1),
+        axis.text.x.top = element_text(size = 12, color = "black", margin = margin(b = 4)),
         panel.grid = element_blank(),
-        plot.margin = margin(5, 5, 5, 0),
-        aspect.ratio = length(levels(lfc_all_plot$OTU)) / 3)
+        panel.border = element_blank(),
+        plot.margin = margin(5, 5, 5, 0))
 
 # ==============================================================================
 # Assemble Final Figure
@@ -411,7 +433,7 @@ fig2 <- plot_grid(
   plot_grid(p, pa_16S,
   ncol = 2,
   labels = c("c)", "d)"),
-  rel_widths = c(0.9, 0.1),
+  rel_widths = c(0.8, 0.2),
   align = "h",
   axis = "tb"),
   ncol = 1

@@ -330,64 +330,79 @@ colors <- colors %>%
 # Panel D: AMF - Presence/Absence Across Studies ----
 # ==============================================================================
 
-# Create presence/absence heatmap for cross-study comparison
+# Presence/absence of each ASV in each study, with one column per treatment
+# sampled in that study. Treatment codes differ between studies, so each is
+# recoded to the labels used in panel b.
 lamps_22_amf_df <- psmelt(lamps_22_amf)
+ef_amf_df <- psmelt(ef_AMF_physeq)
 
 lamps_22_amf_pa <- lamps_22_amf_df %>%
   filter(OTU %in% WSA_corr_amf_ASVs) %>%
-  group_by(OTU) %>%
+  mutate(Treatment = recode(Treatment, "Miscanthus" = "Mxg", "Grass" = "Turf")) %>%
+  group_by(Treatment, OTU) %>%
   summarise(PA = ifelse(any(Abundance > 0), 1, 0),
             .groups = "drop") %>%
-  dplyr::rename(ASV = OTU) %>%
-  mutate(Study = "LAMPS 2022")
+  dplyr::rename(ASV = OTU)
 
-ef_amf_df <- psmelt(ef_AMF_physeq)
 ef_amf_pa <- ef_amf_df %>%
-  filter(crop == "MXG",
-         OTU %in% ef_corr_taxa$ASV_EF) %>%
-  group_by(OTU) %>%
+  filter(OTU %in% ef_corr_taxa$ASV_EF) %>%
+  mutate(Treatment = recode(crop, "MXG" = "Mxg", "ZM" = "Maize")) %>%
+  left_join(ef_corr_taxa, by = c("OTU" = "ASV_EF")) %>%
+  group_by(Treatment, ASV_LAMPS_22) %>%
   summarise(PA = ifelse(any(Abundance > 0), 1, 0),
             .groups = "drop") %>%
-  left_join(ef_corr_taxa, by = c("OTU" = "ASV_EF")) %>%
-  select(ASV_LAMPS_22, PA) %>%
-  dplyr::rename(ASV = ASV_LAMPS_22) %>%
-  mutate(Study = "Energy Farm")
+  dplyr::rename(ASV = ASV_LAMPS_22)
 
-# Combine and add missing ASVs
-combined_pa_amf <- bind_rows(lamps_22_amf_pa, ef_amf_pa)
+# Combine the studies into one heatmap. Drawing them in a single plot keeps the
+# cells square and the space between studies small. ASVs not found in a study are
+# filled in as absent.
+study_gap <- 0.5  # Space between studies, in cell widths
 
-all_studies <- c("LAMPS 2022", "Energy Farm")
-missing_rows <- expand.grid(
-  ASV = setdiff(WSA_corr_amf_ASVs, combined_pa_amf$ASV),
-  Study = all_studies,
-  PA = 0,
-  stringsAsFactors = FALSE
-)
+study_columns <- tribble(
+  ~Study, ~Treatment,
+  "L22", "Mxg",
+  "L22", "Maize",
+  "L22", "Turf",
+  "EF", "Mxg",
+  "EF", "Maize"
+) %>%
+  mutate(Study = fct_inorder(Study),
+         x = row_number() + study_gap * (as.integer(Study) - 1))
 
-combined_pa_amf <- rbind(combined_pa_amf, missing_rows) %>%
+study_titles <- study_columns %>%
+  group_by(Study) %>%
+  summarise(x = mean(x))
+
+combined_pa_amf <- bind_rows(list(L22 = lamps_22_amf_pa, EF = ef_amf_pa), .id = "Study") %>%
+  right_join(expand_grid(study_columns, ASV = WSA_corr_amf_ASVs),
+             by = c("Study", "Treatment", "ASV")) %>%
   left_join(colors, by = c("ASV" = "label")) %>%
-  complete(ASV, Study, fill = list(PA = 0)) %>%
-  mutate(fill_color = ifelse(PA == 1, colour, "white"),
+  mutate(PA = replace_na(PA, 0),
+         fill_color = ifelse(PA == 1, colour, "white"),
          ASV = factor(ASV, levels = tip_order))
 
-# Create presence/absence heatmap
-pa_amf <- ggplot(combined_pa_amf, aes(x = Study, y = ASV, fill = fill_color)) +
+# Create presence/absence heatmap, labeled like the panel b heatmaps
+pa_amf <- ggplot(combined_pa_amf, aes(x = x, y = ASV, fill = fill_color)) +
   geom_tile(color = "black", linewidth = 0.5) +
   scale_fill_identity() +
-  scale_x_discrete(expand = c(0, 0),
-limits = c("LAMPS 2022", "Energy Farm"),
-labels = c("LAMPS 2022" = "L22", "Energy Farm" = "EF")) +
+  scale_x_continuous(expand = c(0, 0),
+                     breaks = study_columns$x,
+                     labels = study_columns$Treatment,
+                     sec.axis = dup_axis(breaks = study_titles$x,
+                                         labels = study_titles$Study)) +
   scale_y_discrete(expand = c(0, 0)) +
+  coord_fixed(clip = "off") +  # Square cells
   theme_bw() +
   theme(legend.position = "none",
-        axis.title.y = element_blank(),
-        axis.title.x = element_blank(),
+        axis.title = element_blank(),
+        axis.text.y = element_blank(),
         axis.ticks.y = element_blank(),
-        axis.text.y = element_blank(), 
-        axis.text.x = element_text(angle = 90, size = 20, vjust = 0.5),
-        plot.margin = margin(10, 5, 10, 0),
-        panel.grid.major = element_blank(),
-        aspect.ratio = length(levels(combined_pa_amf$ASV)) / 2)  # Square cells
+        axis.ticks.x.top = element_blank(),
+        axis.text.x.bottom = element_text(angle = 90, size = 20, vjust = 0.5, hjust = 1),
+        axis.text.x.top = element_text(size = 20, color = "black", margin = margin(b = 4)),
+        panel.grid = element_blank(),
+        panel.border = element_blank(),
+        plot.margin = margin(10, 5, 10, 0))
 
 # ==============================================================================
 # Assemble Final Figure ----
@@ -410,7 +425,7 @@ bottom_row <- plot_grid(
   pa_amf,
   ncol = 2,
   labels = c("c)", "d)"),
-  rel_widths = c(1, 0.5),
+  rel_widths = c(1, 0.8),
   align = "hv",
   axis = "tblr"
 )
