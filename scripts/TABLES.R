@@ -168,15 +168,17 @@ gt(tax_combined) %>% gtsave(here("output", "tables", "TABLE_S1.rtf"))
 # TABLE S3: Network Analysis Metrics
 # ==============================================================================
 
-combined_node_data <- read_csv(here("output", "combined_node_data.csv"), show_col_types = FALSE)
+combined_node_data <- read_csv(here("output", "combined_node_data.csv"), show_col_types = FALSE) %>%
+  # Order treatments so contrasts read Maize - Mxg, Maize - Turf, Mxg - Turf
+  mutate(Treatment = factor(Treatment, levels = c("Maize", "Miscanthus", "Grass")))
 
 response_vars <- c("pi", "zi")
 network_types <- c("Bacteria-Bacteria", "Bacteria-AMF", "AMF-AMF")
 
 results <- list()
 
-for (nt in network_types) {
-  for (rv in response_vars) {
+for (rv in response_vars) {
+  for (nt in network_types) {
     df <- combined_node_data %>%
       filter(Network_Type == nt)
     
@@ -191,31 +193,34 @@ for (nt in network_types) {
     lm_fit <- lm(as.formula(paste(rv, "~ Treatment")), data = df)
     emm <- emmeans(lm_fit, pairwise ~ Treatment)
     ctr <- as.data.frame(emm$contrasts)
-    ctr$Response <- rv
-    ctr$Network_Type <- nt
+    ctr$Metric <- str_to_title(rv)
+    ctr$Network <- nt
     
-    results[[paste(nt, rv, sep = "_")]] <- ctr
+    results[[paste(rv, nt, sep = "_")]] <- ctr
   }
 }
 
+# Round first and add 0 so values like -1e-17 print as 0.000, not -0.000
+fmt3 <- function(x) sprintf("%.3f", round(x, 3) + 0)
+
 table_s3 <- bind_rows(results) %>%
-  select(Network_Type, Response, everything()) %>%
   mutate(
-    p.value = ifelse(p.value < 0.001, "< 0.001", sprintf("%.3f", p.value)),
-    estimate = round(estimate, 3),
-    SE = round(SE, 3),
-    t.ratio = round(t.ratio, 3),
-    df = round(df, 1)
+    Contrast = contrast %>%
+      str_replace_all("Miscanthus", "Mxg") %>%
+      str_replace_all("Grass", "Turf"),
+    Estimate = fmt3(estimate),
+    "Standard error" = fmt3(SE),
+    "Degrees of freedom" = as.character(round(df)),
+    "t-ratio" = fmt3(t.ratio),
+    "p-value" = ifelse(p.value < 0.001, "< 0.001", fmt3(p.value))
   ) %>%
-  rename(
-    "Network Type" = Network_Type,
-    "Response" = Response,
-    "Contrast" = contrast,
-    "Estimate" = estimate,
-    "SE" = SE,
-    "df" = df,
-    "t-ratio" = t.ratio,
-    "P-value" = p.value
+  # Show each metric and network only on its first row
+  mutate(
+    Network = ifelse(Network == lag(Network, default = ""), "", Network),
+    Metric = ifelse(Metric == lag(Metric, default = ""), "", Metric)
   ) %>%
-  gt(groupname_col = c("Network Type", "Response")) %>%
+  select(Metric, Network, Contrast, Estimate, "Standard error",
+         "Degrees of freedom", "t-ratio", "p-value")
+
+gt(table_s3) %>%
   gtsave(here("output", "tables", "Table_S3.rtf"))
