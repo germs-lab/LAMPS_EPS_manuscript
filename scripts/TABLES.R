@@ -46,9 +46,11 @@ dist_bac <- vegdist(otu_hel_bac, method = "bray")
 dist_amf <- vegdist(otu_hel_amf, method = "bray")
 
 # ==============================================================================
-# TABLE 3: PERMANOVA Results
+# TABLE 2: PERMANOVA Results
 # ==============================================================================
 
+# Fixed seed so permutation p-values are the same on every run
+set.seed(123)
 bac_perm <- adonis2(dist_bac ~ Site * Treatment, by = "terms",
                     data = sample_data_bac, permutations = 999)
 amf_perm <- adonis2(dist_amf ~ Site * Treatment, by = "terms",
@@ -78,7 +80,7 @@ table_2 <- rbind(
 gt(table_2) %>% gtsave(here("output", "tables", "table_2.rtf"))
 
 # ==============================================================================
-# TABLE 4: dbRDA Results
+# TABLE 3: dbRDA Results
 # ==============================================================================
 
 dbrda_bac <- dbrda(otu_hel_bac ~ BD + WSA + EPS + Root_Density + 
@@ -88,6 +90,8 @@ dbrda_amf <- dbrda(otu_hel_amf ~ BD + WSA + EPS + Root_Density +
                    Mean_WC_33kPa + MWHC_corrected,
                    distance = "bray", data = sample_data_amf)
 
+# Fixed seed so permutation p-values are the same on every run
+set.seed(123)
 bac_anova_overall <- anova.cca(dbrda_bac, permutations = 999)
 bac_anova_terms <- anova.cca(dbrda_bac, by = "terms", permutations = 999)
 amf_anova_overall <- anova.cca(dbrda_amf, permutations = 999)
@@ -124,6 +128,40 @@ table_3 <- data.frame(
                 ~ifelse(. == "", "", round(as.numeric(.), 4))))
 
 gt(table_3) %>% gtsave(here("output", "tables", "table_3.rtf"))
+
+# ==============================================================================
+# TABLE 4: ASV counts by treatment
+# ==============================================================================
+
+# Samples, total ASVs, and ASVs found in no other treatment
+summarize_asvs <- function(ps, marker) {
+  otu <- as(otu_table(ps), "matrix")
+  if (taxa_are_rows(ps)) otu <- t(otu)
+  treatment <- factor(data.frame(phyloseq::sample_data(ps))$Treatment,
+                      levels = c("Maize", "Miscanthus", "Grass"),
+                      labels = c("Maize", "Miscanthus", "Turfgrass"))
+
+  # Treatment x ASV matrix: is the ASV present in any sample of the treatment?
+  present <- rowsum(otu, treatment) > 0
+  unique_asv <- colSums(present) == 1
+
+  data.frame(
+    Marker = marker,
+    Treatment = rownames(present),
+    Samples = as.vector(table(treatment)[rownames(present)]),
+    `Total ASVs` = rowSums(present),
+    `Unique ASVs` = rowSums(present[, unique_asv, drop = FALSE]),
+    check.names = FALSE,
+    row.names = NULL
+  )
+}
+
+table_4 <- rbind(
+  summarize_asvs(ps_bac, "Bacteria"),
+  summarize_asvs(ps_amf_filt, "AMF")
+)
+
+gt(table_4) %>% gtsave(here("output", "tables", "table_4.rtf"))
 
 # ==============================================================================
 # TABLE S2: Taxonomy of WSA-correlated ASVs
