@@ -174,8 +174,11 @@ bacteria_corr <- read_csv(here("data", "SUPP_correlation.csv")) %>%
   filter(Amplicon == "16S") %>%
   mutate(Correlation = round(Correlation, 3))
 
+# SUPP_correlation.csv lists ASV95, ASV131, ASV194 and ASV205 twice (rho with
+# WSA, then with MWD). Keep the first row, as was done for the bacterial ASVs.
 amf_corr <- read_csv(here("data", "SUPP_correlation.csv")) %>%
   filter(Amplicon == "AMF") %>%
+  distinct(ASV, .keep_all = TRUE) %>%
   mutate(Correlation = round(Correlation, 3))
 
 tax_bacteria <- tax_table(ps_bac) %>%
