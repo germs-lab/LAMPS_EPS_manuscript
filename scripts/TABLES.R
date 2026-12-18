@@ -203,7 +203,7 @@ tax_amf <- left_join(tax_amf, amf_corr %>% select(ASV, Correlation), by = c("OTU
 tax_combined <- rbind(tax_bacteria, tax_amf) %>%
   mutate(across(everything(), ~replace(., is.na(.), "-")))
 
-gt(tax_combined) %>% gtsave(here("output", "tables", "TABLE_S1.rtf"))
+gt(tax_combined) %>% gtsave(here("output", "tables", "TABLE_S2.rtf"))
 
 # ==============================================================================
 # TABLE S3: Network Analysis Metrics
